@@ -48,7 +48,7 @@ jobs:
           ${{ secrets.DOCKER_HUB_USERNAME }}/a-healthy-dns:latest
           ${{ secrets.DOCKER_HUB_USERNAME }}/a-healthy-dns:${{ steps.get-version.outputs.version }}
         cache-from: type=gha
-        cache-to: type=gha,mode=max
+        cache-to: type=gha,mode=max,ignore-error=true
 
     - name: update docker hub description
       uses: peter-evans/dockerhub-description@v4
