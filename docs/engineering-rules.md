@@ -4,7 +4,7 @@ Repository-specific engineering rules for **A Healthy DNS**.
 
 This document is the canonical home for implementation-independent engineering principles, source-of-truth rules, maintainability expectations, and repository-wide code-shape constraints. Python implementation details live in [`docs/implementation-notes.md`](implementation-notes.md); test strategy and commands live in [`docs/testing.md`](testing.md); CI and release workflow live in [`docs/workflow.md`](workflow.md); architecture and file placement live in [`docs/architecture.md`](architecture.md).
 
-This document uses the [`AGENTS.md`](../AGENTS.md#3-terminology-and-task-classification) distinction between design invariants, current patterns, and examples. Design invariants are repository contracts. Current patterns are the default shape for new and touched work, but may be improved when the task explicitly includes that change and the update remains scoped, tested, documented, and compatible with higher-level requirements.
+This document uses the [`AGENTS.md`](../AGENTS.md#4-terminology-and-task-classification) distinction between design invariants, current patterns, and examples. Design invariants are repository contracts. Current patterns are the default shape for new and touched work, but may be improved when the task explicitly includes that change and the update remains scoped, tested, documented, and compatible with higher-level requirements.
 
 ## Default Engineering Posture
 
@@ -77,7 +77,7 @@ These rules are design invariants for the current architecture. Changing them is
 - Keep code and documentation synchronized in the same change when behavior, interfaces, architecture, configuration, operations, workflow, or constraints change.
 - Update the canonical owner listed in [`docs/table-of-contents.md`](table-of-contents.md) first, then keep other mentions brief and navigational.
 - Avoid duplicating long-form content across documents.
-- When documentation and implementation disagree, inspect the implementation and tests, then apply the repository source precedence in [`AGENTS.md`](../AGENTS.md#5-repository-source-precedence-and-conflicts) before deciding which source is stale. State material conflicts instead of silently reconciling them.
+- When documentation and implementation disagree, inspect the implementation and tests, then apply the repository source precedence in [`AGENTS.md`](../AGENTS.md#7-repository-source-precedence-and-conflicts) before deciding which source is stale. State material conflicts instead of silently reconciling them.
 
 ## Container Build Rules
 

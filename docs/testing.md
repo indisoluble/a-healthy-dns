@@ -109,11 +109,11 @@ When every case needs a readable scenario name, prefer `ids=[...]` on `@pytest.m
 
 ## Component Integration Tests
 
-Component integration tests exercise a production component end-to-end over local real I/O, such as real UDP sockets, but with pre-populated in-memory state rather than the live health-check lifecycle. They must not require Docker, external services, backend containers, or real TCP health-check targets.
+Component integration tests exercise a production component end-to-end over local real I/O, such as real UDP sockets, but with explicitly constructed in-memory publication state rather than the live health-check lifecycle. They must not require Docker, external services, backend containers, or real TCP health-check targets.
 
 - Test file location: same directory as the corresponding unit tests, mirroring the source tree.
 - Test file naming: `test_<scope>_integration.py`.
-- No real health-check lifecycle; zone state is pre-populated via `DnsServerZoneUpdater.initialize_zone()`.
+- No real health-check lifecycle; tests construct the intended record health state and then pre-populate zone state via `DnsServerZoneUpdater.initialize_zone()`.
 - No Docker, orchestrator, external service, or real backend dependency.
 - Tests that verify dynamic A-record changes driven by TCP health checks belong in Docker end-to-end coverage.
 

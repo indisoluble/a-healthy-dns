@@ -20,9 +20,9 @@ It is the canonical home for functional, operational, quality, compatibility, se
 ## Functional Requirements
 
 - **R1** For each configured subdomain, maintain a list of backend IP addresses together with the publication mode that applies to them.
-- **R2** Periodically test TCP connectivity to each configured `(ip, health_port)` pair for health-checked entries; standard static entries must not be probed and must remain publishable without a health check.
+- **R2** Periodically test TCP connectivity to each configured `(ip, health_port)` pair for health-checked entries; standard static entries must not be probed and must become publishable during updater refreshes without a health check.
 - **R3** Update the in-memory DNS zone when the publishable A-record set changes.
-- **R4** Return only currently healthy health-checked IPs plus any configured standard static IPs in DNS A-record responses.
+- **R4** Return only currently healthy health-checked IPs plus any configured standard static IPs that have been made publishable in the active zone view.
 - **R5** When a configured subdomain has no currently publishable A records, follow the authoritative UDP name-existence semantics in [`docs/RFC-conformance.md`](RFC-conformance.md): return `NXDOMAIN` only when the owner name and its subtree are absent, and return `NODATA` for existing empty non-terminals.
 - **R6** Support alias zones that resolve identically to the primary zone without separate record or health-check state.
 - **R7** Derive DNS timing values from health-check parameters so DNS timing stays aligned with refresh behavior; [`docs/architecture.md`](architecture.md) owns the detailed formulas.

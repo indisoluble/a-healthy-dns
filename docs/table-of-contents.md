@@ -8,7 +8,7 @@ When a topic appears in multiple documents, the canonical owner listed here is t
 
 ## How to Use This Index
 
-1. For [non-trivial changes](../AGENTS.md#3-terminology-and-task-classification), start with the always-consult routing set below.
+1. For [non-trivial changes](../AGENTS.md#4-terminology-and-task-classification), start with the always-consult routing set below.
 2. Use docs by change type to select task-relevant canonical documents.
 3. Use canonical topic owners to find the documentation source of truth for a topic.
 4. Deep-read the full baseline documentation set only when the task affects project scope, requirements, architecture, repository-wide engineering rules, documentation structure, or multiple cross-cutting areas.
@@ -16,7 +16,7 @@ When a topic appears in multiple documents, the canonical owner listed here is t
 
 ## Proportional Reading Model
 
-This repository follows the proportional reading model in [`AGENTS.md § 7`](../AGENTS.md#7-planning-and-context). Do not read the entire baseline documentation set by default. Read broad baseline docs only when the task touches their domain.
+This repository follows the proportional reading model in [`AGENTS.md § 9`](../AGENTS.md#9-planning-and-context). Do not read the entire baseline documentation set by default. Read broad baseline docs only when the task touches their domain.
 
 ### Always Consult For Non-Trivial Work
 

@@ -7,13 +7,13 @@
 
 An authoritative UDP DNS server for one hosted zone that can serve standard static A records, health-checked A records, or a mix of both.
 
-Health-checked entries are published only while their TCP check passes. Standard static entries are published without a health probe. When an owner name and its subtree are absent from the active zone view, queries return `NXDOMAIN`; existing empty non-terminals return `NODATA`.
+Health-checked entries are published only while their TCP check passes. Standard static entries are made publishable by updater refreshes without a health probe. When an owner name and its subtree are absent from the active zone view, queries return `NXDOMAIN`; existing empty non-terminals return `NODATA`.
 
 ## Quick start
 
 ### Option A: Docker (recommended)
 
-This quick start keeps the container on a high port so local testing does not require binding host port `53`. It intentionally mixes a standard static `www` record with a health-checked `checked` record; the verification query uses `www` so the first run does not depend on a reachable sample backend.
+This quick start keeps the container on a high port so local testing does not require binding host port `53`. It intentionally mixes a standard static `www` record with a health-checked `checked` record; the verification query uses `www` so the first publishable answer does not depend on a reachable sample backend. Static entries are added by the first updater refresh, so rerun the query if it races container startup.
 
 ```bash
 docker run -d \
@@ -55,7 +55,7 @@ Requires Python 3.11+.
 
 - Each subdomain can be configured in one of two supported record modes: health-checked (`{"ips":[...],"health_port":...}`) or standard static (`["ip1","ip2"]`).
 - Health checks run in the background, testing TCP connectivity only for entries configured with a `health_port`.
-- Standard static entries are returned without a health probe and can be mixed freely with health-checked entries in the same zone.
+- Standard static entries are returned without a health probe after the updater refreshes publication state, and can be mixed freely with health-checked entries in the same zone.
 - When a health-checked IP becomes unhealthy it is removed from DNS A record responses on the next zone update.
 - When an owner name and its subtree are absent from the active zone view, queries return `NXDOMAIN`; existing empty non-terminals return `NODATA`.
 - Multiple domain aliases can share the same records without duplicated checks (`--alias-zones`).

@@ -38,7 +38,7 @@ The Chainguard base image (`cgr.dev/chainguard/python:latest`) defaults to uid `
 
 ### Published image
 
-This startup pattern uses Docker's default bridge network and keeps both the host and container on a high port so local testing does not require binding host port `53`. The example intentionally mixes one standard static record and one health-checked record; the verification query uses the static name so it does not depend on a reachable test backend.
+This startup pattern uses Docker's default bridge network and keeps both the host and container on a high port so local testing does not require binding host port `53`. The example intentionally mixes one standard static record and one health-checked record; the verification query uses the static name so the first publishable answer does not depend on a reachable test backend. Static entries are added by the first updater refresh, so rerun the query if it races container startup.
 
 ```bash
 docker run -d \

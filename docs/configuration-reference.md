@@ -70,7 +70,7 @@ There are two first-class record modes for each subdomain entry:
 }
 ```
 
-**Standard static mode** — provide a bare list of IPs; no TCP probe is performed and the IPs are published without a health gate:
+**Standard static mode** — provide a bare list of IPs; no TCP probe is performed and the IPs are made publishable by updater refreshes without a health gate:
 ```json
 {
   "<subdomain>": ["<ip1>", "<ip2>"]
@@ -99,7 +99,7 @@ Both modes can be mixed in the same configuration.
 - `ips` must be a non-empty list of valid IPv4 address strings (IPv6/AAAA is not supported).
 - `health_port` is the TCP port used for health checks. It is required when using the dict format and must be an integer from `1` through `65535`.
 - All IPs for a subdomain share the same health port.
-- Standard static entries are not TCP health-checked and remain publishable without a health probe.
+- Standard static entries are not TCP health-checked. They are marked publishable by the updater refresh lifecycle rather than by initial configuration parsing.
 - Use the bare-list format for standard static entries; a dict with `health_port: null` is invalid.
 
 ### Name servers
@@ -184,7 +184,7 @@ Log verbosity. Accepted values are lowercase: `debug`, `info`, `warning`, `error
 |---|---|
 | `--test-min-interval` | `30` |
 
-Minimum seconds between consecutive zone update cycles. Entries with `health_port` are TCP health-checked during these cycles; standard static entries remain publishable without a TCP probe.
+Minimum seconds between consecutive zone update cycles. Entries with `health_port` are TCP health-checked during these cycles; standard static entries are marked publishable without a TCP probe.
 
 Must be a positive integer. Invalid values fail during updater initialization, before the DNS server starts listening.
 

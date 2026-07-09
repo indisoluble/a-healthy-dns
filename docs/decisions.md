@@ -149,3 +149,22 @@ Only decisions supported by repository code, documentation, or commit history ar
 - Operators who use the capability fallback must verify the running process has `CAP_NET_BIND_SERVICE` in its effective capability set; this image does not include a file capability on the Python interpreter or console-script entry point.
 - Operator deployment guidance and updated examples live in [`docs/docker.md`](docker.md).
 - The security requirement is owned by [`docs/requirements.md`](requirements.md) (R24); repository-side container rules are owned by [`docs/engineering-rules.md`](engineering-rules.md).
+
+## D009 - Keep A-Record Publication Decisions In The Zone Updater
+
+**Status:** accepted.
+
+**Decision:** Configuration parsing constructs every configured A-record IP with an initial unhealthy state, including standard static IPs with no health-check port. The zone updater is the single owner of publication decisions: during refresh, it probes IPs that have a `health_port`, treats IPs without a health port as publishable standard static entries, and rebuilds the zone from the resulting publishable set.
+
+**Rationale:** This keeps all zone-update and publication logic in one component instead of splitting publication decisions between configuration parsing, value-object construction, and refresh behavior. It also keeps `AHealthyIp` passive: it validates and stores state but does not infer health or publication semantics from `health_port`.
+
+**Alternatives considered:**
+
+- Initialize standard static IPs as healthy during configuration parsing: rejected because it would make the config factory decide publication state for one record mode while the updater decides it for the other.
+- Make `AHealthyIp` infer `is_healthy` from `health_port is None`: rejected because it would move publication semantics into a value object that should remain passive.
+
+**Consequences:**
+
+- The absence of a health-check port does not make a standard static entry publishable during initial zone creation; standard static entries become publishable on the first updater refresh.
+- Health-checked and standard static records share one internal health-state model even though product-facing documentation presents them as two first-class modes.
+- Current lifecycle details remain owned by [`docs/architecture.md`](architecture.md); public behavior remains owned by [`docs/requirements.md`](requirements.md) and [`docs/configuration-reference.md`](configuration-reference.md).

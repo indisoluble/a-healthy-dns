@@ -10,7 +10,7 @@ This document is the canonical home for:
 - integration points,
 - and physical file-placement rules.
 
-This document distinguishes between **design invariants** and **current patterns** using the terminology in [`AGENTS.md`](../AGENTS.md#3-terminology-and-task-classification). Design invariants must remain true unless the task explicitly changes the architecture contract. Current patterns should be followed by default for new and touched work, but may be improved through the scoped pattern-change process in [`docs/engineering-rules.md`](engineering-rules.md#changing-established-patterns).
+This document distinguishes between **design invariants** and **current patterns** using the terminology in [`AGENTS.md`](../AGENTS.md#4-terminology-and-task-classification). Design invariants must remain true unless the task explicitly changes the architecture contract. Current patterns should be followed by default for new and touched work, but may be improved through the scoped pattern-change process in [`docs/engineering-rules.md`](engineering-rules.md#changing-established-patterns).
 
 It does not own requirements, major decision rationale, repository workflow, code-style conventions, parameter syntax, or protocol-level DNS behavior. Those topics live in [`docs/requirements.md`](requirements.md), [`docs/decisions.md`](decisions.md), [`docs/workflow.md`](workflow.md), [`docs/implementation-notes.md`](implementation-notes.md), [`docs/configuration-reference.md`](configuration-reference.md), and [`docs/RFC-conformance.md`](RFC-conformance.md).
 
@@ -122,7 +122,7 @@ Health state is propagated through **immutable value objects** rather than mutat
 
 This makes change detection trivially safe: `object is new_object` indicates a change occurred.
 
-`AHealthyIp` is a passive value object: it validates and stores `ip`, `health_port`, and `is_healthy`, but it does not infer health state from the port value. Configuration parsing constructs all IPs with an initial unhealthy state. `DnsServerZoneUpdater` is the single source of truth for runtime health interpretation: it performs TCP checks for IPs with a `health_port` and treats `health_port is None` as healthy during refresh cycles. That shared internal treatment is an implementation detail; product-facing documentation should describe the feature as two supported record modes rather than as one mode being implicit.
+`AHealthyIp` is a passive value object: it validates and stores `ip`, `health_port`, and `is_healthy`, but it does not infer health state from the port value. Configuration parsing constructs all IPs with an initial unhealthy state. `DnsServerZoneUpdater` is the single source of truth for runtime health interpretation: it performs TCP checks for IPs with a `health_port` and treats `health_port is None` as healthy during refresh cycles. That shared internal treatment is an implementation detail; product-facing documentation should describe the feature as two supported record modes rather than as one mode being implicit. The rationale is recorded in [D009](decisions.md#d009---keep-a-record-publication-decisions-in-the-zone-updater).
 
 **Design invariant:** domain state objects must remain immutable. Produce updated copies instead of mutating in place.
 
@@ -145,7 +145,7 @@ initialize_zone()
 
 The `dns.versioned.Zone` writer is used inside a `with` block; the transaction is committed atomically on exit and rolled back on exception.
 
-`DnsServerZoneUpdaterThreaded.start()` initializes the zone once from the current health state before starting the refresh loop. Because configuration-created IPs start unhealthy, standard static entries (IPs with no health check) become publishable on the first updater refresh rather than during raw configuration parsing.
+`DnsServerZoneUpdaterThreaded.start()` initializes the zone once from the current health state before starting the refresh loop. Because configuration-created IPs start unhealthy, standard static entries (IPs with no health check) become publishable on the first updater refresh rather than during initial zone creation. See [D009](decisions.md#d009---keep-a-record-publication-decisions-in-the-zone-updater) for the single-owner publication rationale.
 
 **Design invariant:** all zone modifications must go through a single writer transaction. Partial writes are not allowed.
 

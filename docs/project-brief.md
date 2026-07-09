@@ -6,7 +6,7 @@ It is the canonical home for purpose, scope, goals, non-goals, target operators,
 
 ## What it is
 
-**A Healthy DNS** is an authoritative DNS server that can publish standard static IP addresses, health-checked IP addresses, or both within the same hosted zone. Health-checked entries use continuous TCP probes and DNS answers update automatically to reflect backend health. Standard static entries are published without a health probe. Both modes can be mixed across subdomains within one deployment.
+**A Healthy DNS** is an authoritative DNS server that can publish standard static IP addresses, health-checked IP addresses, or both within the same hosted zone. Health-checked entries use continuous TCP probes and DNS answers update automatically to reflect backend health. Standard static entries are made publishable by updater refreshes without a health probe. Both modes can be mixed across subdomains within one deployment.
 
 ## Why it exists
 

@@ -11,7 +11,6 @@ import dns.rdatatype
 from unittest.mock import patch
 
 from indisoluble.a_healthy_dns.records.zone_origins import ZoneOrigins
-
 from tests.indisoluble.a_healthy_dns.rfc_conformance import support as s
 
 
