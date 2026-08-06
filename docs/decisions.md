@@ -10,6 +10,8 @@ Only decisions supported by repository code, documentation, or commit history ar
 
 **Status:** accepted.
 
+**Context:** The health-aware use case needs a bounded authoritative service, while recursive resolution, TCP query transport, transfers, replication, and broader record families would introduce separate protocol and operational responsibilities.
+
 **Decision:** A Healthy DNS is an authoritative DNS server for one hosted zone plus optional alias zones, served over UDP. It does not implement recursive resolution, caching-resolver behavior, DNS-over-TCP query service, TCP retry service, zone transfers, replication, traffic-shaping policy, or IPv6 answers.
 
 **Rationale:** The project brief defines operational simplicity as a goal and explicitly limits scope to a single-process authoritative server. The RFC conformance document owns the Level 1 authoritative UDP behavior target.
@@ -25,6 +27,8 @@ Only decisions supported by repository code, documentation, or commit history ar
 ## D002 - Treat Static And Health-Checked A Records As First-Class Modes
 
 **Status:** accepted.
+
+**Context:** A zone may need health-gated service names and ordinary addresses that must remain published without a network probe.
 
 **Decision:** Each configured subdomain uses one of two A-record modes in the same hosted zone: standard static records or health-checked records. Standard static entries use a bare IP list. Health-checked entries use an object with `ips` and `health_port`.
 
@@ -42,6 +46,8 @@ Only decisions supported by repository code, documentation, or commit history ar
 
 **Status:** accepted.
 
+**Context:** Operators may need several served origins to expose equivalent relative records, but independent zone copies would duplicate health work and create opportunities for state divergence.
+
 **Decision:** Alias zones reuse the primary zone's records through `records/zone_origins.ZoneOrigins` and query-name relativization. Alias zones must not be represented as separate `dns.versioned.Zone` instances.
 
 **Rationale:** Current documentation states alias zones should share the same records without duplicated health-check or record state.
@@ -58,6 +64,8 @@ Only decisions supported by repository code, documentation, or commit history ar
 
 **Status:** accepted.
 
+**Context:** The background updater can rebuild DNS data while the UDP serving path is reading it, so publication must prevent readers from observing a partially cleared or partially populated zone.
+
 **Decision:** Runtime DNS state is held in a shared `dns.versioned.Zone`. The zone updater owns writes through a single writer transaction, while UDP query handling remains read-only through zone readers.
 
 **Rationale:** Current architecture documents synchronous initial zone creation followed by a background refresh loop, with all writes owned by the zone updater component. Concurrency safety is delegated to `dns.versioned.Zone` reader/writer semantics.
@@ -68,11 +76,13 @@ Only decisions supported by repository code, documentation, or commit history ar
 
 - The implementation must preserve a single write path and read-only query handling.
 - Current concurrency structure remains owned by [`docs/architecture.md`](architecture.md).
-- Engineering rules for zone writes remain owned by [`docs/engineering-rules.md`](engineering-rules.md).
+- Exact transaction mechanics remain owned by [`docs/implementation/zone-update-and-query-processing.md`](implementation/zone-update-and-query-processing.md#zone-rebuild-transaction).
 
 ## D005 - Keep DNSSEC Artifact Publication Optional And Isolated
 
 **Status:** accepted.
+
+**Context:** Operators may provide a signing key and publish generated artifacts, while the supported query path intentionally omits the EDNS(0), DO-bit, augmentation, and denial behavior needed for a full DNSSEC authoritative service.
 
 **Decision:** DNSSEC artifact publication is opt-in and treated as an isolated concern rather than a cross-cutting requirement for ordinary authoritative answers.
 
@@ -85,11 +95,14 @@ Only decisions supported by repository code, documentation, or commit history ar
 - Unsigned operation remains the default product posture.
 - DNSSEC configuration details remain owned by [`docs/configuration-reference.md`](configuration-reference.md).
 - Docker key-mount guidance remains owned by [`docs/docker.md`](docker.md).
+- Current signing and timing mechanics remain owned by [`docs/implementation/timing-and-dnssec.md`](implementation/timing-and-dnssec.md).
 - Wire-level DNSSEC protocol scope remains owned by [`docs/RFC-conformance.md`](RFC-conformance.md).
 
 ## D006 - Use Docker As A First-Class Runtime Target
 
 **Status:** accepted.
+
+**Context:** The application must be usable as a direct Python process and as a distributable container while preserving a minimal, non-root runtime and one configuration surface.
 
 **Decision:** The project supports both direct Python CLI execution and Docker container deployment, with Docker treated as a first-class runtime target. The repository Docker image uses hardened Chainguard Python images: `cgr.dev/chainguard/python:latest-dev` for the builder stage and `cgr.dev/chainguard/python:latest` for the distroless runtime stage.
 
@@ -109,6 +122,8 @@ Only decisions supported by repository code, documentation, or commit history ar
 
 **Status:** accepted.
 
+**Context:** Merges to `master` are validated, versioned, tagged, released, and published as multi-architecture container images through dependent GitHub Actions workflows.
+
 **Decision:** Versioned release publication is automated through the repository CI chain rather than performed manually.
 
 **Rationale:** Current workflow and release documentation define an automated release chain and avoid manual tagging or Docker Hub pushes.
@@ -124,6 +139,8 @@ Only decisions supported by repository code, documentation, or commit history ar
 ## D008 - Use Network-Namespace Sysctl As The Canonical Privileged-Port Binding Strategy
 
 **Status:** accepted.
+
+**Context:** Standard DNS uses UDP port `53`, but the accepted container runtime is non-root and minimal. Host-port publication can avoid a privileged process bind; platforms that require a process-level bind need an explicit namespace or capability strategy.
 
 **Decision:** The image must not gain privileged-port binding mechanics: no `setcap`, no `libcap`, no additional build stage, and no root runtime user. Standard DNS exposure should avoid process-level privileged binding when runtime port publishing can map host port `53` to a non-privileged listener port. When the DNS process itself must bind port `53`, `net.ipv4.ip_unprivileged_port_start=53` (or `=0`) set in the network namespace where the process binds is the canonical strategy. `NET_BIND_SERVICE` remains a runtime-specific fallback only when the runtime grants it effectively to the non-root process. Exact Docker, Compose, Kubernetes, and ECS deployment procedures live in [`docs/docker.md`](docker.md).
 
@@ -154,6 +171,8 @@ Only decisions supported by repository code, documentation, or commit history ar
 
 **Status:** accepted.
 
+**Context:** Configuration creates static and checked addresses in the same unpublished initial state, but their first refresh requires different interpretation before they converge into one publishable A-record set.
+
 **Decision:** Configuration parsing constructs every configured A-record IP with an initial unhealthy state, including standard static IPs with no health-check port. The zone updater is the single owner of publication decisions: during refresh, it probes IPs that have a `health_port`, treats IPs without a health port as publishable standard static entries, and rebuilds the zone from the resulting publishable set.
 
 **Rationale:** This keeps all zone-update and publication logic in one component instead of splitting publication decisions between configuration parsing, value-object construction, and refresh behavior. It also keeps `AHealthyIp` passive: it validates and stores state but does not infer health or publication semantics from `health_port`.
@@ -167,4 +186,23 @@ Only decisions supported by repository code, documentation, or commit history ar
 
 - The absence of a health-check port does not make a standard static entry publishable during initial zone creation; standard static entries become publishable on the first updater refresh.
 - Health-checked and standard static records share one internal health-state model even though product-facing documentation presents them as two first-class modes.
-- Current lifecycle details remain owned by [`docs/architecture.md`](architecture.md); public behavior remains owned by [`docs/requirements.md`](requirements.md) and [`docs/configuration-reference.md`](configuration-reference.md).
+- Current component lifecycle remains owned by [`docs/architecture.md`](architecture.md); exact refresh mechanics remain owned by [`docs/implementation/zone-update-and-query-processing.md`](implementation/zone-update-and-query-processing.md); public behavior remains owned by [`docs/requirements.md`](requirements.md) and [`docs/configuration-reference.md`](configuration-reference.md).
+
+## D010 - Represent Health State As Immutable Snapshots
+
+**Status:** accepted.
+
+**Context:** The updater must compare one complete health/publication observation with the previous observation while keeping candidate work isolated until a refresh completes. Query handling shares only committed zone state, not mutable health objects.
+
+**Decision:** `AHealthyIp` and `AHealthyRecord` remain immutable runtime values. A status or address-set change produces a replacement value; unchanged updates may reuse the existing value.
+
+**Rationale:** Replacement values keep previous and candidate snapshots distinct, allow equality-based change detection, and prevent a partial or aborted refresh from mutating the updater's committed publication snapshot in place.
+
+**Alternatives considered:** No separate alternative analysis is recorded. The pre-existing architecture explicitly rejected in-place mutation by requiring updated copies.
+
+**Consequences:**
+
+- Value equality and hashing must include every field that defines address health state; record identity remains its owner name.
+- The updater replaces its record collection only after a complete refresh.
+- New domain-state update methods must return an equal existing value or a replacement value rather than mutate fields.
+- The stable concurrency boundary remains owned by [`docs/architecture.md`](architecture.md); exact object and refresh mechanics remain in [`docs/implementation/zone-update-and-query-processing.md`](implementation/zone-update-and-query-processing.md).

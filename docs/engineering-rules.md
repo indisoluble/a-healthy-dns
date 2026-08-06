@@ -1,93 +1,79 @@
 # Engineering Rules
 
-Repository-specific engineering rules for **A Healthy DNS**.
+This document owns repository-wide, project-specific engineering constraints for **A Healthy DNS**. General agent workflow and documentation policy remain solely in [`AGENTS.md`](../AGENTS.md); Python syntax and layout conventions are in [Python conventions](implementation/python-conventions.md).
 
-This document is the canonical home for implementation-independent engineering principles, source-of-truth rules, maintainability expectations, and repository-wide code-shape constraints. Python implementation details live in [`docs/implementation-notes.md`](implementation-notes.md); test strategy and commands live in [`docs/testing.md`](testing.md); CI and release workflow live in [`docs/workflow.md`](workflow.md); architecture and file placement live in [`docs/architecture.md`](architecture.md).
+## Architectural change boundary
 
-This document uses the [`AGENTS.md`](../AGENTS.md#4-terminology-and-task-classification) distinction between design invariants, current patterns, and examples. Design invariants are repository contracts. Current patterns are the default shape for new and touched work, but may be improved when the task explicitly includes that change and the update remains scoped, tested, documented, and compatible with higher-level requirements.
+The invariants listed in [architecture](architecture.md#durable-architectural-invariants) are repository design contracts. A change that alters one of them is an architecture change even if its code diff is local.
 
-## Default Engineering Posture
+Such a change must update, in the same coherent change:
 
-- Prefer simple, explicit implementations over clever abstractions.
-- Fix root causes rather than symptoms.
-- Keep public interfaces small and explicit.
-- Preserve single sources of truth for domain rules, schemas, constants, configuration defaults, timing formulas, and shared logic.
-- Reuse an existing definition or extract a shared definition before duplicating values or behavior.
-- Keep side effects visible at boundaries.
-- Favor immutability for domain state where practical.
-- Use dependency injection when it improves separation, clarity, or testability.
-- Avoid unnecessary configurability, indirection, and abstraction.
+- the component and flow model in `architecture.md`;
+- affected observable requirements;
+- decision rationale when the accepted choice or trade-off changes;
+- focused implementation references;
+- automated evidence; and
+- affected configuration or operational documentation.
 
-## Changing Established Patterns
+Implementation may change without an architecture update when the documented boundary, flow, lifecycle, concurrency property, and invariant remain true.
 
-Established implementation shapes should be preserved by default, but not treated as untouchable when they are the problem being solved.
+## Changing established patterns
 
-- Identify whether the affected guidance is a design invariant, current pattern, or example before changing it.
-- Change a design invariant only when the task explicitly changes that contract. Update the relevant implementation, tests, requirements, architecture, decisions, and operational docs in the same change as needed.
-- Change a current pattern when the replacement is simpler, clearer, better tested, or better aligned with documented requirements. Keep the change scoped to the affected behavior.
-- Do not use pattern changes as a vehicle for unrelated cleanup, formatting sweeps, dependency updates, or broad rewrites.
-- Preserve observable behavior unless the requested change explicitly changes it.
-- State the rationale and the affected canonical documentation when a pattern is intentionally changed.
+- Determine whether the affected shape is an architectural invariant, repository rule, current implementation pattern, or example.
+- Change an invariant only when the task explicitly changes that contract.
+- A current pattern may be replaced within scope when the replacement preserves higher-level requirements and is simpler, clearer, or more maintainable.
+- Keep a pattern change separate from unrelated cleanup, reformatting, dependency upgrades, or behaviour changes.
+- Record the rationale in the narrowest canonical owner and update tests that demonstrate the preserved or changed contract.
 
-## Source-Of-Truth Rules
+## Sources of truth
 
-The table below is a set of design invariants for shared project facts. When a change alters one of these surfaces, update the implementation and the canonical documentation in the same change.
+| Concern | Canonical implementation or metadata owner | Canonical documentation owner |
+|---|---|---|
+| Package version | `pyproject.toml:[project].version` | [Release](release.md) |
+| Python floor and dependencies | `pyproject.toml` | [Package and module layout](implementation/package-and-module-layout.md) |
+| CLI option names and parser defaults | `indisoluble/a_healthy_dns/main.py` | [Configuration reference](configuration-reference.md) |
+| DNS configuration validation and assembly | `dns_server_config_factory.py` | [Configuration reference](configuration-reference.md) |
+| Runtime components, flows, concurrency, and lifecycle | Composition and service modules | [Architecture](architecture.md) |
+| Publication and query algorithms | Zone updater and UDP handler modules | [Zone update and query processing](implementation/zone-update-and-query-processing.md) |
+| DNS timing formulas | `records/time.py` and `_calculate_max_interval()` | [Timing and DNSSEC](implementation/timing-and-dnssec.md) |
+| DNS wire contract | UDP handler plus RFC tests | [RFC conformance](RFC-conformance.md) |
+| Test taxonomy and commands | `pyproject.toml`, tests, and workflow definitions | [Testing](testing.md) |
+| CI gates | `.github/workflows/` | [Workflow](workflow.md) |
+| Release automation | Release workflow files and `pyproject.toml` | [Release](release.md) |
+| Container image contract | `Dockerfile` | [Docker deployment](docker.md) |
 
-| Concern | Source of truth |
-|---|---|
-| Package version | `pyproject.toml:project.version` |
-| Runtime dependencies | `pyproject.toml:project.dependencies` |
-| CLI argument names and defaults | `indisoluble/a_healthy_dns/main.py` |
-| Docker entrypoint | `Dockerfile` |
-| Docker base-image strategy | `Dockerfile` plus D006 in [`docs/decisions.md`](decisions.md) |
-| Docker runtime uid and key mount contract | R24 and R25 in [`docs/requirements.md`](requirements.md) plus [`docs/docker.md`](docker.md) |
-| Docker privileged-port strategy | R24 in [`docs/requirements.md`](requirements.md), D008 in [`docs/decisions.md`](decisions.md), and [`docs/docker.md`](docker.md) |
-| Configuration validation and assembly | `indisoluble/a_healthy_dns/dns_server_config_factory.py` |
-| DNS timing formulas | `indisoluble/a_healthy_dns/records/time.py` plus `dns_server_zone_updater.py:_calculate_max_interval()` |
-| Architecture and file placement | [`docs/architecture.md`](architecture.md) |
-| Protocol conformance target | [`docs/RFC-conformance.md`](RFC-conformance.md) |
-| Parameter reference | [`docs/configuration-reference.md`](configuration-reference.md) |
+Code and metadata remain authoritative for exact executable values. Documentation explains their durable meaning, interactions, and change procedures without creating a second editable definition.
 
-## Boundary Rules
+## Dependency and placement rules
 
-These rules are design invariants for the current architecture. Changing them is an architecture change and must update [`docs/architecture.md`](architecture.md), affected tests, and any affected decisions or requirements.
+- Follow the top-down dependency direction in [architecture](architecture.md#package-dependency-direction).
+- Place new code at the lowest layer that can own it without importing upward.
+- Keep DNS wire classification out of `tools/`.
+- Keep networking, threading, CLI parsing, and process lifecycle out of `records/`.
+- Keep configuration validation at the boundary where untrusted input becomes domain state; do not scatter equivalent validation among consumers.
+- Use [package and module layout](implementation/package-and-module-layout.md#placement-guide) for current file placement and extension procedures.
+- Add runtime or test dependencies only through `pyproject.toml`; do not introduce a parallel dependency file.
 
-- Follow the layer direction documented in [`docs/architecture.md`](architecture.md); lower layers must not import higher layers.
-- Add new code at the lowest layer that can own the behavior.
-- Keep DNS-specific logic out of `tools/`.
-- Keep network I/O, threading, and configuration parsing out of `records/`.
-- Keep the zone updater component as the only zone write owner.
-- Keep each zone update inside one `dns.versioned.Zone` writer transaction.
-- Keep query handling read-only with respect to zone state.
-- Keep DNSSEC artifact-generation and signing logic isolated to `records/dnssec.py` and the `_sign_zone()` call in `DnsServerZoneUpdater`.
-- Keep DNSSEC wire-response semantics and conformance boundaries owned by [`docs/RFC-conformance.md`](RFC-conformance.md).
+The one-writer zone model, read-only query path, immutable health snapshots, alias-state sharing, and signing boundary are owned as architecture invariants rather than duplicated here.
 
-## Testing Expectations
+## Validation and documentation synchronization
 
-- Behavior changes require focused automated tests at the lowest useful level.
-- Tests should document the expected contract through behavior-focused names, explicit setup/action/assertion shape, and observable outcomes.
-- Unit tests must not make real network calls; mock `can_create_connection` or `socket.create_connection` when exercising health logic.
-- Unit tests must avoid real time dependencies; mock `time.time`, `datetime.datetime.now`, or `uint32_current_time` as needed.
-- Component integration tests may use real UDP sockets with pre-populated in-memory zone state.
-- Docker end-to-end tests own the fully packaged health-check lifecycle.
-- Use [`docs/testing.md`](testing.md) for concrete commands, test taxonomy, naming, and coverage expectations.
+- Behaviour changes require evidence at the lowest level that can observe the contract, with broader tests added when packaging, real I/O, or protocol integration is part of the behaviour.
+- Time and network dependencies remain isolated in unit tests. Use [testing](testing.md) for category boundaries, placement, and commands.
+- Update the canonical documentation owner whenever behaviour, configuration, architecture, operations, CI, release, or an implementation extension procedure changes.
+- Keep secondary mentions contextual and link to the detailed owner instead of copying its rules or algorithms.
+- A source/document conflict must be resolved using the repository precedence in [`AGENTS.md`](../AGENTS.md#7-repository-source-precedence-and-conflicts), with the stale source corrected rather than silently blended.
 
-## Documentation Synchronization
+## Container build rules
 
-- Keep code and documentation synchronized in the same change when behavior, interfaces, architecture, configuration, operations, workflow, or constraints change.
-- Update the canonical owner listed in [`docs/table-of-contents.md`](table-of-contents.md) first, then keep other mentions brief and navigational.
-- Avoid duplicating long-form content across documents.
-- When documentation and implementation disagree, inspect the implementation and tests, then apply the repository source precedence in [`AGENTS.md`](../AGENTS.md#7-repository-source-precedence-and-conflicts) before deciding which source is stale. State material conflicts instead of silently reconciling them.
+These rules govern repository-side `Dockerfile`, Compose, and container-workflow changes. Operator procedures remain in [Docker deployment](docker.md).
 
-## Container Build Rules
+- Keep the accepted two-stage Chainguard Python strategy from [D006](decisions.md#d006---use-docker-as-a-first-class-runtime-target): the `latest-dev` builder supplies build tooling and the minimal `latest` image supplies the runtime.
+- Keep the final process on the Chainguard default non-root uid `65532`; do not introduce a root runtime user.
+- Keep `/app/keys` as the DNSSEC mount point with image content owned by uid `65532` and restrictive permissions.
+- Keep `a-healthy-dns` as the direct image entry point; container configuration remains ordinary CLI arguments.
+- Do not bake `setcap`, `libcap`, or a file capability into the image for port `53`. Prefer host `53` to container `53053` publishing; when the process must bind `53`, preserve the strategy in [D008](decisions.md#d008---use-network-namespace-sysctl-as-the-canonical-privileged-port-binding-strategy).
+- Keep `no-new-privileges` in repository deployment examples. Do not add `NET_BIND_SERVICE` to baseline examples that use a non-privileged container listener.
+- Keep Docker end-to-end validation on an isolated bridge network with a real backend so packaged TCP health transitions remain covered.
 
-These rules apply to repository-side changes in `Dockerfile`, `docker-compose.example.yml`, and Docker-related CI workflows. They are design invariants for the current deployment contract unless the task explicitly changes that contract. Operator deployment guidance lives in [`docs/docker.md`](docker.md).
-
-- The final image uses the accepted hardened Chainguard Python base-image strategy from D006 in [`docs/decisions.md`](decisions.md) and runs as the Chainguard default non-root user, uid `65532`, avoiding custom user creation in the distroless runtime.
-- Changing the base-image strategy, runtime uid, key mount, or privileged-port approach is a security/deployment contract change; update implementation, [`docs/docker.md`](docker.md), [`docs/requirements.md`](requirements.md), [`docs/decisions.md`](decisions.md), and affected deployment examples in the same change.
-- `/app/keys` remains the mount point for DNSSEC private keys, owned by uid `65532` with restrictive permissions.
-- Keep repository Docker and Compose examples aligned with the deployment contract in [`docs/docker.md`](docker.md) and R24 in [`docs/requirements.md`](requirements.md).
-- Prefer examples that publish host port `53` to a non-privileged container listener when the process does not need to bind container port `53`.
-- If a repository Docker, Compose, or CI example binds container port `53`, use `net.ipv4.ip_unprivileged_port_start=53` (or `=0`) in the network namespace where the DNS process binds as the primary approach. `NET_BIND_SERVICE` is only a runtime-specific fallback when the sysctl cannot be set and the runtime grants the capability effectively to the non-root process. See D008 in [`docs/decisions.md`](decisions.md).
-- The image entrypoint runs `a-healthy-dns` directly; container runtime configuration is passed as CLI command arguments.
-- Docker end-to-end coverage continues to use an isolated bridge network with a real backend container so health checks exercise an actual TCP connection.
+Changing the base-image strategy, runtime uid, key path, entry point, privileged-port strategy, or packaged integration boundary is a security/deployment contract change and must synchronize requirements, decisions, Docker guidance, examples, tests, and workflows.

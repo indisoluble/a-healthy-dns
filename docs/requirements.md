@@ -1,58 +1,68 @@
 # Requirements
 
-This document defines what **A Healthy DNS** must satisfy.
+This document is the canonical owner of externally observable behaviour and durable constraints for **A Healthy DNS**. Requirement identifiers are stable references.
 
-It is the canonical home for functional, operational, quality, compatibility, security, performance, reliability, and constraint requirements. Product scope lives in [`docs/project-brief.md`](project-brief.md); major decision rationale lives in [`docs/decisions.md`](decisions.md); architecture lives in [`docs/architecture.md`](architecture.md); configuration syntax lives in [`docs/configuration-reference.md`](configuration-reference.md); protocol conformance lives in [`docs/RFC-conformance.md`](RFC-conformance.md).
+The [project brief](project-brief.md) owns purpose and non-goals; [architecture](architecture.md) owns component and concurrency design; [RFC conformance](RFC-conformance.md) owns exhaustive wire semantics; and the [configuration reference](configuration-reference.md) owns accepted CLI forms and defaults.
 
-## Constraints
+## Platform and runtime scope
 
-| Constraint | Requirement |
+| Constraint | Required scope |
 |---|---|
-| Runtime target | Python 3.11+ |
-| Network role | Authoritative DNS server for one hosted zone plus optional alias zones |
-| Transport | UDP only |
-| Record modes | Standard static IP entries and health-checked IP entries, both configurable within the same zone |
-| Health check protocol | TCP connectivity checks against configured health-checked backend IPs and ports; standard static entries skip probing |
-| Record scope | Base records: A, SOA, and NS; synthesized HINFO is returned for RFC 8482 `QTYPE=ANY` minimization using the matched apex SOA negative-response TTL but is not configured zone data; when DNSSEC is enabled, generated DNSKEY, NSEC, and RRSIG artifact data are also published without implying full DNSSEC authoritative-server behavior |
-| Deployment modes | Direct CLI process and Docker container |
-| Configuration model | Startup-time configuration only; live reload is not currently supported |
+| Python runtime | Python 3.11 or newer |
+| DNS role | Authoritative server for one primary hosted zone and optional alias zones |
+| Query transport and class | UDP and Internet class (`IN`) only |
+| Configurable address data | IPv4 `A` records only |
+| Base generated data | Apex `SOA` and `NS` records plus publishable `A` records |
+| Health mechanism | TCP connection attempts for health-checked entries |
+| Configuration lifetime | Startup-only; no live reload |
+| Deployment forms | Direct CLI process and Docker container |
 
-## Functional Requirements
+Protocol details within and beyond these boundaries are normative in the [Level 1 protocol target](RFC-conformance.md#3-level-1-protocol-target).
 
-- **R1** For each configured subdomain, maintain a list of backend IP addresses together with the publication mode that applies to them.
-- **R2** Periodically test TCP connectivity to each configured `(ip, health_port)` pair for health-checked entries; standard static entries must not be probed and must become publishable during updater refreshes without a health check.
-- **R3** Update the in-memory DNS zone when the publishable A-record set changes.
-- **R4** Return only currently healthy health-checked IPs plus any configured standard static IPs that have been made publishable in the active zone view.
-- **R5** When a configured subdomain has no currently publishable A records, follow the authoritative UDP name-existence semantics in [`docs/RFC-conformance.md`](RFC-conformance.md): return `NXDOMAIN` only when the owner name and its subtree are absent, and return `NODATA` for existing empty non-terminals.
-- **R6** Support alias zones that resolve identically to the primary zone without separate record or health-check state.
-- **R7** Derive DNS timing values from health-check parameters so DNS timing stays aligned with refresh behavior; [`docs/architecture.md`](architecture.md) owns the detailed formulas.
-- **R8** When a DNSSEC private key is provided, sign the zone and publish generated DNSSEC artifact data alongside the base A, NS, and SOA data without requiring full DNSSEC authoritative-server behavior outside the protocol scope documented in [`docs/RFC-conformance.md`](RFC-conformance.md).
+## Static and health-checked publication
 
-## Operational Requirements
+- **R1** Each configured relative owner name must select one publication mode and contain a non-empty set of valid IPv4 addresses: a static IP-list mode or a health-checked mode with an IP list and one valid TCP port shared by that owner.
+- **R2** On every refresh, the updater must treat static addresses as publishable without opening a network connection and must test each health-checked address with a TCP connection attempt bounded by the configured timeout.
+- **R3** The active in-memory zone must be rebuilt when a publication snapshot changes and when enabled DNSSEC signatures require refresh. An unchanged unsigned snapshot must not require a zone rebuild.
+- **R4** A published `A` RRset must contain exactly all configured addresses for a static owner, or exactly the currently healthy configured addresses for a health-checked owner, and no other addresses.
+- **R5** When no `A` RRset is publishable for an owner, authoritative name existence must follow [RFC conformance](RFC-conformance.md): return NXDOMAIN only if the queried name and its subtree are absent, and return NODATA for an existing owner or empty non-terminal whose requested type is absent.
+- **R6** Alias zones must expose the primary zone's current records and publication transitions without duplicate health checks or independent zone state.
+- **R7** DNS TTLs, SOA timing, and signature timing must derive from the refresh workload and configured timing inputs so cache and signature lifetimes remain related to publication cadence. Exact derivation is owned by the [timing and DNSSEC implementation reference](implementation/timing-and-dnssec.md).
+- **R8** When valid DNSSEC signing material is configured, each rebuilt zone must publish the generated DNSKEY, NSEC, and RRSIG artifacts produced by the supported signing path alongside base data. This must not imply behaviour outside the [documented DNSSEC protocol boundary](RFC-conformance.md#what-level-1-does-not-cover).
 
-- **R9** Accept startup configuration through CLI arguments. Docker deployments pass the same arguments as the container command.
-- **R10** Validate startup configuration before serving traffic; invalid configuration must fail fast and exit non-zero.
-- **R11** Provide log output at configurable verbosity levels.
-- **R12** Start serving DNS queries without an external database or coordination service.
-- **R13** Shut down cleanly on `SIGINT` and `SIGTERM`, including the background zone updater.
+## Configuration and startup
 
-## Protocol Requirements
+- **R9** The application must accept startup configuration through CLI arguments. Container execution must use the same CLI surface as direct execution.
+- **R10** Required DNS configuration, record shapes, DNS names, IPv4 addresses, health ports, nameservers, timing values, and optional signing material must be validated before traffic is served. Invalid startup input must prevent service startup and produce a non-zero result or process failure.
+- **R11** Operators must be able to select one of the documented log levels, and runtime logs must expose startup, updater, query classification, signing, and shutdown evidence at the appropriate verbosity.
+- **R12** The service must build and serve its active zone without an external database, coordinator, or control-plane service.
+- **R13** `SIGINT` and `SIGTERM` must stop the UDP serving loop and request termination of the background updater. Cleanup must run when UDP server setup or serving exits after the updater has started.
 
-- **R14** Implement the authoritative UDP response semantics documented in [`docs/RFC-conformance.md`](RFC-conformance.md).
-- **R15** Set the authoritative-answer flag on responses produced for supported authoritative queries.
-- **R16** Return `REFUSED` for queries outside all configured zones and for unsupported DNS classes.
-- **R17** Return `FORMERR` for malformed DNS messages when a response can be formed, and drop packets that are too short to recover a DNS transaction ID without a DNS response while logging the rejection for operator visibility.
-- **R18** Return RFC 8482 minimized synthesized HINFO responses for `QTYPE=ANY` queries at existing in-zone owner names and empty non-terminals, while preserving standard NXDOMAIN behavior for absent owner names.
+The exact flags, defaults, accepted JSON shapes, and startup-only interactions are normative in the [configuration reference](configuration-reference.md).
 
-## Quality And Reliability Requirements
+## Authoritative query behaviour
 
-- **R19** Keep zone writes atomic by rebuilding the zone inside one `dns.versioned.Zone` writer transaction.
-- **R20** Keep query handling read-only with respect to zone state.
-- **R21** Cover behavior changes with the relevant automated tests described in [`docs/testing.md`](testing.md).
-- **R22** Preserve deterministic behavior in tests by mocking real network and time dependencies outside component or Docker end-to-end scopes.
+- **R14** The server must implement the authoritative UDP response contract declared in [RFC conformance](RFC-conformance.md), including the classic 512-byte UDP response limit and truncation policy.
+- **R15** Supported in-zone responses must set the authoritative-answer (`AA`) flag; requests rejected before an authoritative zone outcome and out-of-zone responses must not set it.
+- **R16** Queries outside every configured zone and queries using a class other than `IN` must return `REFUSED`.
+- **R17** A malformed packet with a recoverable 12-byte DNS header must receive `FORMERR`; a shorter packet must be dropped without a response; an inbound packet marked as a DNS response must also be dropped.
+- **R18** `QTYPE=ANY` at an existing in-zone owner or empty non-terminal must receive the RFC 8482 synthesized HINFO response. `ANY` at an absent in-zone name must retain normal NXDOMAIN behaviour.
 
-## Security And Deployment Requirements
+NXDOMAIN versus NODATA, negative SOA authority, opcode and question-count handling, flags, case matching, unknown types, and conformance evidence are specified only in [RFC conformance](RFC-conformance.md).
 
-- **R23** Keep DNSSEC private keys optional and loaded only when explicitly configured.
-- **R24** The Docker image must run the application as the Chainguard default non-root uid `65532`. Standard DNS exposure on host port `53` must be achievable without running the application as root or modifying the image. Bridge-mode deployment guidance must publish host port `53` to a non-privileged listener port when the process does not need to bind container port `53`. When the DNS process itself must bind port `53`, the approved strategy is `net.ipv4.ip_unprivileged_port_start=53` in the network namespace where the DNS process binds. `NET_BIND_SERVICE` is supported only as a runtime-specific fallback when the sysctl cannot be set and the runtime grants the capability effectively to the non-root process.
-- **R25** `/app/keys` remains the Docker mount point for DNSSEC private keys and should be mounted read-only by operators.
+## Concurrency, atomicity, and reliability
+
+- **R19** A zone rebuild must be atomic: concurrent readers may observe the previous committed version or the complete new version, never a partially cleared or partially populated zone.
+- **R20** Query processing must be read-only with respect to active-zone and health-publication state. Health checks and publication writes must remain outside the query path.
+- **R21** Behaviour changes must have automated evidence at the appropriate unit, component, RFC-conformance, or Docker end-to-end level described in [testing](testing.md).
+- **R22** Unit tests must isolate real time and network dependencies. Real UDP sockets are allowed in component conformance tests; real TCP health transitions and packaged-container behaviour belong to Docker end-to-end validation.
+
+The selected versioned-zone mechanism, one-writer model, thread lifecycle, and dependency boundaries are architectural or implementation concerns rather than additional product requirements.
+
+## Docker and security
+
+- **R23** DNSSEC private keys must be optional, loaded only when explicitly configured, and never required for unsigned operation.
+- **R24** The production container must run the application as the Chainguard non-root uid `65532`. Standard host-port-53 exposure must be possible while the DNS process listens on a non-privileged container port. If the process itself must bind port `53`, deployment must use the accepted network-namespace sysctl strategy or a verified runtime-specific capability fallback; the image must not be changed to run as root or gain baked-in file capabilities. The rationale is recorded in [D008](decisions.md#d008---use-network-namespace-sysctl-as-the-canonical-privileged-port-binding-strategy), and exact procedures belong to [Docker deployment](docker.md).
+- **R25** `/app/keys` must remain the container mount point for DNSSEC private keys. Operator examples must keep key mounts read-only and ensure the non-root process can read the mounted key.
+
+Container base-image and build invariants are repository engineering rules; deployment prerequisites, consequences, verification, and recovery steps are owned by [Docker deployment](docker.md).

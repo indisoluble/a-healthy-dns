@@ -2,10 +2,11 @@
 
 Full parameter reference for **A Healthy DNS**, covering the `a-healthy-dns` CLI and Docker command arguments.
 
-This document is the canonical home for CLI flags, default values, and configuration examples. It does not own deployment procedures, architecture details, or troubleshooting runbooks. Those topics live in [`docs/docker.md`](docker.md), [`docs/architecture.md`](architecture.md), and [`docs/troubleshooting.md`](troubleshooting.md).
+This document is the canonical home for CLI flags, accepted formats, defaults, validation constraints, startup-only interactions, and configuration examples. It does not own deployment procedures, architecture, implementation algorithms, or troubleshooting runbooks. Those topics live in [`docs/docker.md`](docker.md), [`docs/architecture.md`](architecture.md), the focused [implementation references](table-of-contents.md#implementation-references), and [`docs/troubleshooting.md`](troubleshooting.md).
 
-> **Quick-start:** see [`README.md`](../README.md).  
-> **Parameter behaviour details** (TTL derivation, DNSSEC timing): see [`docs/architecture.md`](architecture.md).
+> **Quick-start:** see [`README.md`](../README.md).
+>
+> **Timing and signing mechanics:** see [`docs/implementation/timing-and-dnssec.md`](implementation/timing-and-dnssec.md).
 
 ---
 
@@ -188,7 +189,7 @@ Minimum seconds between consecutive zone update cycles. Entries with `health_por
 
 Must be a positive integer. Invalid values fail during updater initialization, before the DNS server starts listening.
 
-The effective interval is `max(test-min-interval, sum of per-health-checked-IP timeout × count + per-record overhead)`. See [docs/architecture.md § 6](architecture.md#6-interval-calculation-pattern) for the full formula.
+The updater derives TTL and signature timing from this value plus a conservative bound for configured health-check work and per-owner overhead. The background loop itself still targets this minimum interval and subtracts elapsed refresh time. See [timing and DNSSEC](implementation/timing-and-dnssec.md#workload-bound) for the exact formula and distinction.
 
 ### Health-check timeout
 
@@ -212,7 +213,7 @@ JSON array of additional domain names that resolve to the same records as the ho
 ["sub.domain.net", "sub.domain.org"]
 ```
 
-See [docs/architecture.md § 8](architecture.md#8-multi-domain-support-via-zoneorigins) for the implementation pattern.
+See [primary and alias zones](architecture.md#primary-and-alias-zones) for the architecture and [origin and owner classification](implementation/zone-update-and-query-processing.md#origin-and-owner-classification) for the current lookup mechanism.
 
 ---
 

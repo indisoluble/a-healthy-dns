@@ -5,20 +5,21 @@
 [![Codecov](https://codecov.io/gh/indisoluble/a-healthy-dns/branch/master/graph/badge.svg)](https://codecov.io/gh/indisoluble/a-healthy-dns)
 [![Docker Hub](https://img.shields.io/docker/v/indisoluble/a-healthy-dns?label=docker%20hub&logo=docker)](https://hub.docker.com/r/indisoluble/a-healthy-dns)
 
-An authoritative UDP DNS server for one hosted zone that can serve standard static A records, health-checked A records, or a mix of both.
+**A Healthy DNS** is a work-in-progress authoritative UDP DNS server for one hosted zone and optional alias zones. It serves ordinary static IPv4 `A` records, TCP-health-checked `A` records, or both in the same zone.
 
-Health-checked entries are published only while their TCP check passes. Standard static entries are made publishable by updater refreshes without a health probe. When an owner name and its subtree are absent from the active zone view, queries return `NXDOMAIN`; existing empty non-terminals return `NODATA`.
+- A **static entry** is published without probing its IP addresses.
+- A **health-checked entry** is published only while a TCP connection to its configured health port succeeds.
 
-## Quick start
+The server is intended for operators who need a small, startup-configured authoritative service whose in-memory answers follow backend reachability. It is not a recursive resolver or a general-purpose authoritative DNS implementation.
 
-### Option A: Docker (recommended)
+## Quick start with Docker
 
-This quick start keeps the container on a high port so local testing does not require binding host port `53`. It intentionally mixes a standard static `www` record with a health-checked `checked` record; the verification query uses `www` so the first publishable answer does not depend on a reachable sample backend. Static entries are added by the first updater refresh, so rerun the query if it races container startup.
+This local example uses UDP port `53053`, so it does not require host port `53`. The `www` record is static; `checked` demonstrates the health-checked configuration shape.
 
 ```bash
 docker run -d \
   --name a-healthy-dns \
-  -p 53053:53053/udp \
+  -p 127.0.0.1:53053:53053/udp \
   indisoluble/a-healthy-dns \
   --port 53053 \
   --hosted-zone example.local \
@@ -26,21 +27,26 @@ docker run -d \
   --ns '["ns1.dns.example.net"]'
 ```
 
-Verify it is running:
+Verify the listener, authoritative apex, static answer, and logs:
 
 ```bash
-dig @localhost -p 53053 example.local SOA
-dig @localhost -p 53053 www.example.local A
+docker ps --filter name=a-healthy-dns
+dig @127.0.0.1 -p 53053 example.local SOA
+dig @127.0.0.1 -p 53053 www.example.local A
 docker logs --tail 50 a-healthy-dns
 ```
 
-For Compose usage, port-53 deployment, DNSSEC key mounts, hardening, and production image pinning, use [docs/docker.md](docs/docker.md). The untagged image above is for a local quick start; production deployments should pin a specific image tag.
+Static records become visible on the updater's first refresh. Repeat the `A` query if it races startup. The untagged image is suitable for this local example; production deployments should [pin a version and apply the deployment guidance](docs/docker.md).
 
-### Option B: Python CLI (from source)
+## Quick start from source
+
+Requires Python 3.11 or newer.
 
 ```bash
 git clone https://github.com/indisoluble/a-healthy-dns.git
 cd a-healthy-dns
+python3 -m venv .venv
+source .venv/bin/activate
 pip install .
 
 a-healthy-dns \
@@ -49,28 +55,33 @@ a-healthy-dns \
   --ns '["ns1.dns.example.net"]'
 ```
 
-Requires Python 3.11+.
+From another terminal, verify the foreground process:
 
-## Behavior at a glance
+```bash
+dig @127.0.0.1 -p 53053 example.local SOA
+dig @127.0.0.1 -p 53053 www.example.local A
+```
 
-- Each subdomain can be configured in one of two supported record modes: health-checked (`{"ips":[...],"health_port":...}`) or standard static (`["ip1","ip2"]`).
-- Health checks run in the background, testing TCP connectivity only for entries configured with a `health_port`.
-- Standard static entries are returned without a health probe after the updater refreshes publication state, and can be mixed freely with health-checked entries in the same zone.
-- When a health-checked IP becomes unhealthy it is removed from DNS A record responses on the next zone update.
-- When an owner name and its subtree are absent from the active zone view, queries return `NXDOMAIN`; existing empty non-terminals return `NODATA`.
-- Multiple domain aliases can share the same records without duplicated checks (`--alias-zones`).
-- Optional DNSSEC artifact publication is supported when a private key is provided (`--priv-key-path`); full DNSSEC authoritative-server behavior is out of scope.
+## Behaviour at a glance
+
+- The primary hosted zone and every configured alias zone expose the same active record state.
+- The base zone contains generated `SOA` and `NS` data plus publishable IPv4 `A` records. IPv6 answers, recursion, transfers, EDNS(0), and DNS-over-TCP are outside the supported scope.
+- A background updater probes only health-checked IPs, treats static IPs as publishable, and atomically replaces the active zone when publication state changes.
+- The query path reads a consistent zone version. Exact response codes, negative answers, malformed-packet handling, and RFC 8482 `ANY` minimization are defined in the [RFC conformance contract](docs/RFC-conformance.md).
+- Optional signing publishes generated DNSKEY, NSEC, and RRSIG artifacts. Full DNSSEC authoritative-server semantics are intentionally out of scope.
+- Configuration is startup-only. `SIGINT` and `SIGTERM` stop the UDP service and background updater cleanly.
 
 ## Documentation
 
-Start with [docs/table-of-contents.md](docs/table-of-contents.md) for the full documentation index, proportional reading model, and canonical owner of each documentation topic.
+The returning-maintainer path is **README -> [Project brief](docs/project-brief.md) -> [Architecture](docs/architecture.md)**.
 
-Common next stops:
-
-| Need | Document |
+| Reader intent | Go to |
 |---|---|
-| Full documentation navigation | [docs/table-of-contents.md](docs/table-of-contents.md) |
-| CLI flags and examples | [docs/configuration-reference.md](docs/configuration-reference.md) |
-| Docker deployment | [docs/docker.md](docs/docker.md) |
-| Runtime diagnosis | [docs/troubleshooting.md](docs/troubleshooting.md) |
-| DNS wire behavior and RFC scope | [docs/RFC-conformance.md](docs/RFC-conformance.md) |
+| Understand purpose, capabilities, and lifecycle | [Project brief](docs/project-brief.md) |
+| Configure records, zones, timing, or DNSSEC inputs | [Configuration reference](docs/configuration-reference.md) |
+| Understand durable behaviour and constraints | [Requirements](docs/requirements.md) |
+| Understand components, flows, concurrency, and invariants | [Architecture](docs/architecture.md) |
+| Verify DNS response semantics and RFC scope | [RFC conformance](docs/RFC-conformance.md) |
+| Deploy and harden the container | [Docker deployment](docs/docker.md) |
+| Diagnose a missing or unexpected answer | [Troubleshooting](docs/troubleshooting.md) |
+| Find implementation, testing, CI, or release guidance | [Documentation index](docs/table-of-contents.md) |
