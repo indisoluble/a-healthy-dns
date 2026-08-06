@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "a_healthy_dns"
-version = "0.1.56"
+version = "0.1.57"
 description = "A healthy DNS project"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-  "cryptography>=48.0.1,<49.0.0",
+  "cryptography>=50.0.0,<51.0.0",
   "dnspython>=2.8.0,<3.0.0",
 ]
 
