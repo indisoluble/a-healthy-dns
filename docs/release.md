@@ -63,11 +63,13 @@ After automation completes, verify all of the following against the same version
 - the published image supports both `linux/amd64` and `linux/arm64`; and
 - a focused container smoke test can start the image and resolve the configured zone as described in [Docker deployment](docker.md#health-and-log-verification).
 
+The accepted post-publication platform-verification constraint is tracked in [TD-001](technical-debt.md#td-001-multi-architecture-image-verification-occurs-after-publication).
+
 If validation fails before publication, correct the cause and let the workflow chain run for the corrected commit. If artifact delivery fails after a sound tag and release were created, diagnose and rerun the failed publication workflow against that same release. Do not move an existing git tag, retarget a GitHub release, or replace a version-specific Docker tag with different application content: a content correction requires a higher version in `pyproject.toml` and a new automated release. Deployment rollback should use the last verified version-specific tag and, where the platform supports it, its recorded digest.
 
 ## Compatibility and migration
 
-No formal compatibility policy is defined yet. When a change breaks existing configuration or behavior:
+No formal compatibility policy is defined yet. This accepted future-change constraint is tracked in [TD-002](technical-debt.md#td-002-compatibility-policy-is-undefined). When a change breaks existing configuration or behavior:
 
 - Note the breaking change in the commit message.
 - Note it in the PR description so it appears in the auto-generated release notes.

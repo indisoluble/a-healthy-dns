@@ -24,6 +24,7 @@ That route explains identity, scope, lifecycle, components, flows, concurrency, 
 | Diagnose a missing, stale, refused, or unexpected answer | [Troubleshooting](troubleshooting.md) |
 | Understand durable product, reliability, or security constraints | [Requirements](requirements.md) |
 | Understand why a durable design choice exists | [Decisions](decisions.md) |
+| Check accepted internal-quality compromises and future-change constraints | [Technical debt](technical-debt.md) |
 
 ## Route by maintainer task
 
@@ -41,6 +42,7 @@ That route explains identity, scope, lifecycle, components, flows, concurrency, 
 | Diagnose runtime behaviour | [Troubleshooting](troubleshooting.md), then the owner linked from the relevant symptom |
 | Change CI gates or workflow dependencies | [Workflow](workflow.md) and `.github/workflows/` |
 | Prepare or correct a release | [Release](release.md) |
+| Check known future-change constraints before modifying an affected area | [Technical debt](technical-debt.md) -> the linked canonical owner and repository evidence |
 | Restructure documentation or canonical ownership | This index, [`AGENTS.md`](../AGENTS.md#12-documentation-synchronization-and-quality), and every affected topic owner |
 
 ## Documentation progression
@@ -52,6 +54,7 @@ That route explains identity, scope, lifecycle, components, flows, concurrency, 
 - [Requirements](requirements.md) — externally observable behaviour and durable constraints with stable IDs.
 - [Architecture](architecture.md) — system context, components, data/control flow, concurrency, lifecycle, dependency direction, and invariants.
 - [Decisions](decisions.md) — context, selected choices, rationale, alternatives, and consequences.
+- [Technical debt](technical-debt.md) — accepted internal-quality deficiencies and compromises that constrain future changes.
 
 ### Engineering and implementation
 
@@ -107,6 +110,7 @@ The listed document owns the detailed explanation at that abstraction level. Oth
 | RFC-conformance evidence | [RFC conformance](RFC-conformance.md#6-test-coverage-mapping) | Tests are executable evidence, not the sole product contract. |
 | CI validation and review readiness | [Workflow](workflow.md) | Workflow YAML is executable authority. |
 | Release and correction procedure | [Release](release.md) | Release workflows and package version are executable authority. |
+| Accepted internal-quality deficiencies and compromises | [Technical debt](technical-debt.md) | Excludes requirements, decisions, issues, non-goals, unselected alternatives, resolved history, and speculative improvements. |
 
 ## Proportional reading for repository changes
 
