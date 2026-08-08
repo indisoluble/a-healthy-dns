@@ -19,7 +19,7 @@ The [architecture](../architecture.md) owns stable boundaries and dependency dir
 
 The console script `a-healthy-dns` dispatches to `indisoluble.a_healthy_dns.main:main`. `indisoluble` and `indisoluble.a_healthy_dns` are regular packages with `__init__.py`; the project does not rely on PEP 420 namespace-package behaviour.
 
-`pyproject.toml` is authoritative for exact dependency constraints. Build-system dependencies remain build-time-only; the container builder uses them while populating a production virtual environment that contains only the application and runtime dependencies. Runtime dependencies currently provide DNS/zone/signing primitives (`dnspython`) and cryptographic key support (`cryptography`). Test dependencies provide pytest and coverage integration. Keep upper bounds at the next major version unless a dependency-policy change is explicitly in scope.
+`pyproject.toml` is authoritative for exact Python package dependency constraints. Its `[build-system].requires` entries are Python-level requirements for executing the package build system; container build tools and base-image packages instead follow `Dockerfile` and the repository's container build rules. Build-system requirements remain build-time-only; the container builder uses them while populating a production virtual environment that contains only the application and runtime dependencies. Runtime dependencies currently provide DNS/zone/signing primitives (`dnspython`) and cryptographic key support (`cryptography`). Test dependencies provide pytest and coverage integration. Keep upper bounds at the next major version unless a dependency-policy change is explicitly in scope.
 
 ## Module layers
 

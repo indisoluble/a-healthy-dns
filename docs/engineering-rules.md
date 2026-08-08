@@ -52,7 +52,7 @@ Code and metadata remain authoritative for exact executable values. Documentatio
 - Keep networking, threading, CLI parsing, and process lifecycle out of `records/`.
 - Keep configuration validation at the boundary where untrusted input becomes domain state; do not scatter equivalent validation among consumers.
 - Use [package and module layout](implementation/package-and-module-layout.md#placement-guide) for current file placement and extension procedures.
-- Add build-system, runtime, or test dependencies only through `pyproject.toml`; do not introduce a parallel dependency file.
+- Declare Python-level build-system requirements and Python runtime or test dependencies only through `pyproject.toml`; do not introduce a parallel Python dependency file. Container build tools and base-image packages remain owned by `Dockerfile` and the container build rules below.
 
 The one-writer zone model, read-only query path, immutable health snapshots, alias-state sharing, and signing boundary are owned as architecture invariants rather than duplicated here.
 
