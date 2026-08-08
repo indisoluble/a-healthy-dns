@@ -90,7 +90,7 @@ The listed document owns the detailed explanation at that abstraction level. Oth
 | Primary and alias zones | [Architecture](architecture.md#primary-and-alias-zones) | Configuration owns accepted alias input; RFC owns wire results. |
 | Authoritative UDP query semantics | [RFC conformance](RFC-conformance.md#3-level-1-protocol-target) | Requirements link to this contract. |
 | NXDOMAIN, NODATA, empty non-terminals, and negative authority | [RFC conformance](RFC-conformance.md#what-level-1-covers) | Troubleshooting may summarize response interpretation. |
-| RFC 8482 `QTYPE=ANY` | [RFC conformance](RFC-conformance.md#513-rfc-8482-providing-minimal-sized-responses-to-dns-queries-that-have-qtypeany) | Timing reference owns only the derived TTL mechanism. |
+| RFC 8482 `QTYPE=ANY` | [RFC conformance](RFC-conformance.md#513-rfc-8482--providing-minimal-sized-responses-to-dns-queries-that-have-qtypeany) | Timing reference owns only the derived TTL mechanism. |
 | DNSSEC protocol scope and limitations | [RFC conformance](RFC-conformance.md#what-level-1-does-not-cover) | Configuration, implementation, and Docker own their respective inputs/mechanics/mounts. |
 | Startup configuration semantics | [Configuration reference](configuration-reference.md) | Architecture summarizes startup flow. |
 | CLI argument definitions and defaults | [Configuration reference](configuration-reference.md) | `main.py` is the executable source of truth. |

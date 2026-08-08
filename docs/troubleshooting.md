@@ -243,7 +243,7 @@ dig @127.0.0.1 -p 53053 parent.example.local A +noall +comments +answer +authori
 - Owner and all descendants absent from the active zone -> NXDOMAIN with SOA authority.
 - A configured health-checked owner with no publishable IP has no A node; unless it has a published descendant, its query is therefore NXDOMAIN.
 
-**Next action:** inspect publication evidence before changing protocol expectations. Use [RFC 2308 and name-existence coverage](RFC-conformance.md#515-rfc-2308-negative-caching-of-dns-queries) for the exact contract.
+**Next action:** inspect publication evidence before changing protocol expectations. Use [RFC 2308 and name-existence coverage](RFC-conformance.md#515-rfc-2308--negative-caching-of-dns-queries) for the exact contract.
 
 ## Alias-zone answer differs
 
