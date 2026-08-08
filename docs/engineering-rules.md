@@ -69,6 +69,7 @@ The one-writer zone model, read-only query path, immutable health snapshots, ali
 These rules govern repository-side `Dockerfile`, Compose, and container-workflow changes. Operator procedures remain in [Docker deployment](docker.md).
 
 - Keep the accepted two-stage Chainguard Python strategy from [D006](decisions.md#d006---use-docker-as-a-first-class-runtime-target): the `latest-dev` builder supplies build tooling and the minimal `latest` image supplies the runtime.
+- Keep package build and installation tools in the builder stage. The production virtual environment contains only the application and its runtime dependencies.
 - Keep the final process on the Chainguard default non-root uid `65532`; do not introduce a root runtime user.
 - Keep `/app/keys` as the DNSSEC mount point with image content owned by uid `65532` and restrictive permissions.
 - Keep `a-healthy-dns` as the direct image entry point; container configuration remains ordinary CLI arguments.

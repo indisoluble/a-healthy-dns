@@ -9,13 +9,13 @@ ENV PATH="/app/venv/bin:$PATH" \
 
 WORKDIR /app
 
-RUN python -m venv /app/venv && \
+RUN python -m venv --without-pip /app/venv && \
     mkdir -p /app/keys
 
 COPY pyproject.toml README.md ./
 COPY indisoluble/ ./indisoluble/
 
-RUN pip install --no-cache-dir .
+RUN pip --python /app/venv install --no-cache-dir .
 
 FROM cgr.dev/chainguard/python:latest AS production
 
