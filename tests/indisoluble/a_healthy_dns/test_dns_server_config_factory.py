@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import json
+import logging
 
 import dns.dnssectypes
 import dns.name
@@ -373,6 +374,31 @@ class TestMakeConfigInputValidation:
                     }
                 }
             ),
+            json.dumps({"www": ["١.٢.٣.٤"]}),
+            json.dumps(
+                {
+                    "www": {
+                        dscf.ARG_SUBDOMAIN_IP_LIST: ["１２７.０.０.１"],
+                        dscf.ARG_SUBDOMAIN_HEALTH_PORT: 8080,
+                    }
+                }
+            ),
+            json.dumps(
+                {
+                    "www": {
+                        dscf.ARG_SUBDOMAIN_IP_LIST: ["192.168.1.1"],
+                        dscf.ARG_SUBDOMAIN_HEALTH_PORT: True,
+                    }
+                }
+            ),
+            json.dumps(
+                {
+                    "www": {
+                        dscf.ARG_SUBDOMAIN_IP_LIST: ["192.168.1.1"],
+                        dscf.ARG_SUBDOMAIN_HEALTH_PORT: False,
+                    }
+                }
+            ),
             json.dumps(
                 {
                     ".".join(["a" * 63, "b" * 63, "c" * 63, "d" * 61]): {
@@ -403,6 +429,10 @@ class TestMakeConfigInputValidation:
             "health-port-not-int",
             "negative-health-port",
             "health-port-too-large",
+            "standard-static-arabic-indic-ip-digits",
+            "health-checked-fullwidth-ip-digits",
+            "boolean-true-health-port",
+            "boolean-false-health-port",
             "subdomain-too-long-for-origin",
         ],
     )
@@ -412,3 +442,29 @@ class TestMakeConfigInputValidation:
         valid_args[dscf.ARG_ZONE_RESOLUTIONS] = invalid_resolution
 
         assert dscf.make_config(valid_args) is None
+
+    @pytest.mark.parametrize(
+        "first_subdomain,second_subdomain",
+        [
+            ("www", "WWW"),
+            ("Api.V1", "api.v1"),
+        ],
+        ids=["simple-owner", "nested-owner"],
+    )
+    def test_returns_none_when_zone_resolution_owners_differ_only_by_case(
+        self, first_subdomain, second_subdomain, valid_args, caplog
+    ):
+        valid_args[dscf.ARG_ZONE_RESOLUTIONS] = json.dumps(
+            {
+                first_subdomain: ["192.168.1.1"],
+                second_subdomain: ["192.168.1.2"],
+            }
+        )
+
+        with caplog.at_level(logging.ERROR):
+            config = dscf.make_config(valid_args)
+
+        assert config is None
+        assert first_subdomain in caplog.text
+        assert second_subdomain in caplog.text
+        assert "same case-insensitive DNS owner" in caplog.text

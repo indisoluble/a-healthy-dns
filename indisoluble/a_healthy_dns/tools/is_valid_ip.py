@@ -18,7 +18,14 @@ def is_valid_ip(ip: Any) -> tuple[bool, str]:
     if len(parts) != 4:
         return (False, "IP address must have 4 octets")
 
-    if not all(part.isdigit() and (0 <= int(part) <= 255) for part in parts):
-        return (False, "Each octet must be a number between 0 and 255")
+    for part in parts:
+        if not part or not all("0" <= character <= "9" for character in part):
+            return (False, "Each octet must be a number between 0 and 255")
+
+        normalized_part = part.lstrip("0") or "0"
+        if len(normalized_part) > 3 or (
+            len(normalized_part) == 3 and normalized_part > "255"
+        ):
+            return (False, "Each octet must be a number between 0 and 255")
 
     return (True, "")

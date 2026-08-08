@@ -160,12 +160,24 @@ def _make_a_records(
         return None
 
     a_records = []
+    source_subdomain_by_owner = {}
     for subdomain, sub_config in raw_resolutions.items():
         a_record = _make_healthy_a_record(origin_name, subdomain, sub_config)
         if a_record is None:
             logging.error("Failed to create A record for '%s'", subdomain)
             return None
 
+        previous_subdomain = source_subdomain_by_owner.get(a_record.subdomain)
+        if previous_subdomain is not None:
+            logging.error(
+                "Zone resolution subdomains '%s' and '%s' identify the same case-insensitive DNS owner '%s'",
+                previous_subdomain,
+                subdomain,
+                a_record.subdomain,
+            )
+            return None
+
+        source_subdomain_by_owner[a_record.subdomain] = subdomain
         a_records.append(a_record)
 
     return frozenset(a_records)

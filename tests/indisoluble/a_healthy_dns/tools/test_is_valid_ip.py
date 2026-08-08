@@ -72,6 +72,20 @@ class TestInvalidIpAddresses:
             "192.168..1",
             ".168.1.1",
             "192.168.1.",
+            "١.٢.٣.٤",
+            "１２７.０.０.１",
+            f"{'9' * 5000}.0.0.1",
+        ],
+        ids=[
+            "octet-above-range",
+            "last-octet-above-range",
+            "alphabetic-octet",
+            "empty-middle-octet",
+            "empty-first-octet",
+            "empty-last-octet",
+            "arabic-indic-digits",
+            "fullwidth-digits",
+            "unbounded-numeric-octet",
         ],
     )
     def test_rejects_invalid_octets(self, invalid_ip):

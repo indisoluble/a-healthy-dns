@@ -34,6 +34,8 @@ class TestInvalidPorts:
             8080.5,
             [],
             {},
+            True,
+            False,
         ],
     )
     def test_rejects_non_integer_values(self, invalid_port):

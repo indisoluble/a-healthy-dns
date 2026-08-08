@@ -96,9 +96,10 @@ Both modes can be mixed in the same configuration.
 ```
 
 - Each `<subdomain>` is relative to the hosted zone (e.g. `www` → `www.sub.domain.com`). Nested names such as `api.v1` are allowed when the resulting absolute DNS name remains valid.
+- Subdomain keys must identify distinct DNS owners under case-insensitive DNS matching. For example, `www` and `WWW`, or `Api.V1` and `api.v1`, cannot appear together.
 - Empty subdomain keys are invalid. The hosted-zone apex is reserved for generated `SOA` and `NS` records plus optional DNSSEC artifacts; apex `A` records are not configurable through `--zone-resolutions`.
-- `ips` must be a non-empty list of valid IPv4 address strings (IPv6/AAAA is not supported).
-- `health_port` is the TCP port used for health checks. It is required when using the dict format and must be an integer from `1` through `65535`.
+- `ips` must be a non-empty list of valid IPv4 address strings (IPv6/AAAA is not supported). Each octet must contain ASCII decimal digits and have a value from `0` through `255`; non-ASCII digit characters are invalid. Leading zeros are accepted and removed before the address is stored.
+- `health_port` is the TCP port used for health checks. It is required when using the dict format and must be an integer from `1` through `65535`; JSON booleans are not accepted as integers for this field.
 - All IPs for a subdomain share the same health port.
 - Standard static entries are not TCP health-checked. They are marked publishable by the updater refresh lifecycle rather than by initial configuration parsing.
 - Use the bare-list format for standard static entries; a dict with `health_port: null` is invalid.

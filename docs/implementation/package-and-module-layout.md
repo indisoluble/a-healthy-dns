@@ -49,7 +49,7 @@ class DnsServerConfig(NamedTuple):
 Current assembly sequence:
 
 1. `_make_zone_origins()` parses alias JSON and constructs `ZoneOrigins` from the primary and aliases.
-2. `_make_a_records()` parses the non-empty resolution object and delegates each entry to `_make_healthy_a_record()`.
+2. `_make_a_records()` parses the non-empty resolution object, delegates each entry to `_make_healthy_a_record()`, and rejects distinct input keys that identify the same case-insensitive DNS owner.
 3. `_make_name_servers()` validates a non-empty JSON list, converts targets to absolute names, and preserves the first input as the deterministic SOA MNAME.
 4. `_make_private_key()` loads and validates optional PEM key material and constructs the private-key/DNSKEY pair.
 5. `make_config()` returns `None` on any failed domain validation; `_main()` converts that result into startup failure.
