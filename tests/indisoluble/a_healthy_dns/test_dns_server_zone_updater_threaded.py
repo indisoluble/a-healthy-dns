@@ -25,7 +25,9 @@ _ZONE_UPDATER = (
 )
 _EVENT = "indisoluble.a_healthy_dns.dns_server_zone_updater_threaded.threading.Event"
 _THREAD = "indisoluble.a_healthy_dns.dns_server_zone_updater_threaded.threading.Thread"
-_TIME = "indisoluble.a_healthy_dns.dns_server_zone_updater_threaded.time.time"
+_MONOTONIC = (
+    "indisoluble.a_healthy_dns.dns_server_zone_updater_threaded.time.monotonic"
+)
 
 
 @pytest.fixture
@@ -101,7 +103,7 @@ def _assert_thread_created_for_update_loop(mock_thread_class, updater):
     assert thread_kwargs["daemon"] is True
 
 
-def _time_values_for_update_loop(update_count, min_interval, update_duration):
+def _monotonic_values_for_update_loop(update_count, min_interval, update_duration):
     return [
         timestamp
         for update_index in range(update_count)
@@ -321,14 +323,14 @@ class TestStop:
 
 
 class TestUpdateLoop:
-    @patch(_TIME)
+    @patch(_MONOTONIC)
     @patch(_EVENT)
     @patch(_ZONE_UPDATER)
     def test_update_loop_runs_updates_until_stop_event_is_set(
         self,
         mock_zone_updater_class,
         mock_event_class,
-        mock_time,
+        mock_monotonic,
         zone_updater,
         stop_event,
         config,
@@ -346,22 +348,23 @@ class TestUpdateLoop:
         )
         stop_event.is_set.side_effect = [False] * update_count + [True]
         stop_event.wait.return_value = False
-        mock_time.side_effect = _time_values_for_update_loop(
+        mock_monotonic.side_effect = _monotonic_values_for_update_loop(
             update_count, min_interval, update_duration
         )
 
         updater._update_zone_loop()
 
         assert zone_updater.update.call_count == update_count
+        assert mock_monotonic.call_count == update_count * 2
 
-    @patch(_TIME)
+    @patch(_MONOTONIC)
     @patch(_EVENT)
     @patch(_ZONE_UPDATER)
     def test_update_loop_passes_stop_event_abort_callback_to_each_update(
         self,
         mock_zone_updater_class,
         mock_event_class,
-        mock_time,
+        mock_monotonic,
         zone_updater,
         stop_event,
         config,
@@ -378,7 +381,7 @@ class TestUpdateLoop:
             min_interval=min_interval,
         )
         stop_event.is_set.side_effect = [False] * update_count + [True]
-        mock_time.side_effect = _time_values_for_update_loop(
+        mock_monotonic.side_effect = _monotonic_values_for_update_loop(
             update_count, min_interval, update_duration
         )
 
@@ -393,14 +396,14 @@ class TestUpdateLoop:
         should_abort = zone_updater.update.call_args.kwargs["should_abort"]
         assert should_abort() is True
 
-    @patch(_TIME)
+    @patch(_MONOTONIC)
     @patch(_EVENT)
     @patch(_ZONE_UPDATER)
     def test_update_loop_waits_remaining_interval_after_fast_updates(
         self,
         mock_zone_updater_class,
         mock_event_class,
-        mock_time,
+        mock_monotonic,
         zone_updater,
         stop_event,
         config,
@@ -418,7 +421,7 @@ class TestUpdateLoop:
         )
         stop_event.is_set.side_effect = [False] * update_count + [True]
         stop_event.wait.return_value = False
-        mock_time.side_effect = _time_values_for_update_loop(
+        mock_monotonic.side_effect = _monotonic_values_for_update_loop(
             update_count, min_interval, update_duration
         )
 
@@ -428,14 +431,14 @@ class TestUpdateLoop:
             call(4.0) for _ in range(update_count)
         ]
 
-    @patch(_TIME)
+    @patch(_MONOTONIC)
     @patch(_EVENT)
     @patch(_ZONE_UPDATER)
     def test_update_loop_skips_wait_when_update_exceeds_interval(
         self,
         mock_zone_updater_class,
         mock_event_class,
-        mock_time,
+        mock_monotonic,
         zone_updater,
         stop_event,
         config,
@@ -452,7 +455,7 @@ class TestUpdateLoop:
             min_interval=min_interval,
         )
         stop_event.is_set.side_effect = [False] * update_count + [True]
-        mock_time.side_effect = _time_values_for_update_loop(
+        mock_monotonic.side_effect = _monotonic_values_for_update_loop(
             update_count, min_interval, update_duration
         )
 

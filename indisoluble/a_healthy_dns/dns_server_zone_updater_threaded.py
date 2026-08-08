@@ -46,11 +46,11 @@ class DnsServerZoneUpdaterThreaded:
 
     def _update_zone_loop(self) -> None:
         while not self._stop_event.is_set():
-            start_time = time.time()
+            start_time = time.monotonic()
 
             self._updater.update(should_abort=lambda: self._stop_event.is_set())
 
-            elapsed = time.time() - start_time
+            elapsed = time.monotonic() - start_time
             sleep_time = max(0.0, self._min_interval - elapsed)
             if sleep_time > 0.0 and not self._stop_event.wait(sleep_time):
                 logging.debug("Completed sleep between zone updates")

@@ -53,7 +53,7 @@ Constructing an updater does not populate the zone or perform a health check.
 - `CHANGES`: every owner completed and at least one value set differs; or
 - `ABORTED`: the stop callback became true before an address was processed.
 
-For each configured owner, `_refresh_a_record()` checks the abort callback before each address. It then either marks a static address publishable or performs one TCP probe for a checked address. Candidate records accumulate in local lists. `_a_recs` is replaced only after every owner completes, so an abort discards the partially collected candidate snapshot.
+For each configured owner, `_refresh_a_record()` checks the abort callback before each address. It then either marks a static address publishable or performs one TCP probe for a checked address. Candidate records accumulate in local lists. An abort observed before a remaining address discards the candidate snapshot. Once the final address completes, the complete candidate replaces `_a_recs` and may be published even if a stop arrived during that final check.
 
 After a complete refresh:
 
@@ -93,12 +93,13 @@ This detail explains why startup verification may need to retry an A query while
 
 ## Background loop and stop behaviour
 
-`DnsServerZoneUpdaterThreaded._update_zone_loop()` records the start time, calls `update()` with a callback backed by `threading.Event.is_set()`, and subtracts elapsed work from the configured `min_interval`.
+`DnsServerZoneUpdaterThreaded._update_zone_loop()` records the start time with `time.monotonic()`, calls `update()` with a callback backed by `threading.Event.is_set()`, and subtracts monotonic elapsed work from the configured `min_interval`. System wall-clock corrections therefore do not alter the calculated wait.
 
 - If work finishes early, `Event.wait(remaining_seconds)` provides an interruptible delay.
 - If work takes at least the minimum interval, the next cycle starts without an extra wait.
 - A stop event observed before an address aborts the candidate refresh.
 - A TCP connection already in progress cannot be interrupted by the callback; its configured timeout bounds that wait.
+- A stop event arriving during the final address check may allow the completed candidate to be published.
 
 `stop()` sets the event and joins for `connection_timeout + DELTA_PER_RECORD_MANAGEMENT`. It returns `False` and logs a warning if the daemon thread remains alive after that window. Calling `start()` on a live updater or `stop()` on an inactive updater is idempotent with a warning rather than a second lifecycle transition.
 

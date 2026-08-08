@@ -96,7 +96,7 @@ The background loop begins a cycle immediately and then waits only for the remai
 - static addresses become publishable without I/O;
 - health-checked addresses receive the result of a bounded TCP connection attempt;
 - immutable prior and candidate snapshots are compared; and
-- an abort request leaves the previously committed publication snapshot and zone unchanged.
+- an abort observed before a remaining address leaves the previously committed publication snapshot and zone unchanged. Once the final address check completes, the complete candidate may be published even if a stop arrived during that check.
 
 When publication changes, or when an enabled signature reaches its resign threshold, the updater reconstructs the entire zone. An unchanged unsigned snapshot remains on the current version.
 
@@ -172,7 +172,7 @@ Exact timing and signing mechanics are in [timing and DNSSEC](implementation/tim
 
 The serving loop must not call its own blocking shutdown method from the same thread. Signal handling therefore initiates server shutdown outside that loop. Once serving returns, process cleanup signals the updater's stop event and waits for its bounded join.
 
-The updater checks the stop signal before each address. It cannot interrupt a TCP connection already blocked in the operating system, so the connection timeout bounds that part of shutdown. If the updater does not terminate within the join window, the process logs a warning; the updater thread is daemonized.
+The updater checks the stop signal before each address. It cannot interrupt a TCP connection already blocked in the operating system, so the connection timeout bounds that part of shutdown. When that connection is the final address check, its completed candidate may be published before the updater terminates. If the updater does not terminate within the join window, the process logs a warning; the updater thread is daemonized.
 
 Container runtimes use the same lifecycle because the CLI process runs directly as PID 1 and handles `SIGTERM`.
 
