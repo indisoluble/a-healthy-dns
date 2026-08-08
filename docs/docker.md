@@ -17,7 +17,7 @@ Angle-bracket tokens such as `<version>`, `<host>`, and `<zone>` are operator su
 | Listener | Process default is UDP `53053`; `EXPOSE 53/udp` is metadata and does not change or publish the listener |
 | Zone state | In-memory only; each container performs its own health checks |
 | DNSSEC mount | `/app/keys`, with mounted keys readable by uid `65532` |
-| Filesystem | Minimal runtime has Python but no shell, `pip`, or OS package manager |
+| Filesystem | Minimal runtime has Python but no shell or OS package manager; `/app/venv` contains only the application and runtime dependencies, not `pip`, `setuptools`, or `wheel` |
 | Port-53 boundary | Prefer host `53` -> container `53053`; use a namespaced sysctl when the process itself must bind `53`; capability is a verified fallback only |
 
 The image relies on the base image's default user rather than adding a `USER` instruction. Current [Chainguard Python image specifications](https://images.chainguard.dev/directory/image/python/specifications) identify uid `65532` and a shell-less/package-manager-less runtime. External key permissions are resolved numerically; no host account named `65532` is required.
