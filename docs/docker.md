@@ -1,10 +1,10 @@
 # Docker Deployment Guide
 
-This is the task-oriented owner for deploying, securing, verifying, stopping, and upgrading the **A Healthy DNS** container. Exact CLI option definitions remain in the [configuration reference](configuration-reference.md); runtime diagnosis remains in [troubleshooting](troubleshooting.md).
+This is the task-oriented owner for deploying, securing, verifying, stopping, and upgrading the **A Healthy DNS** container through Docker or AWS ECS Anywhere. Exact CLI option definitions remain in the [configuration reference](configuration-reference.md); runtime diagnosis remains in [troubleshooting](troubleshooting.md).
 
 Compose commands use `docker compose`. Replace it with `docker-compose` only when operating a legacy standalone installation.
 
-Angle-bracket tokens such as `<version>`, `<host>`, and `<zone>` are operator substitutions; do not pass them literally to the shell or an orchestrator.
+Angle-bracket tokens such as `<version>`, `<host>`, and `<zone>` are operator substitutions; do not pass them literally to the shell or an ECS task definition.
 
 ## 1. Runtime contract
 
@@ -371,9 +371,11 @@ Upgrade procedure:
 
 Release production and correction mechanics are in [release](release.md).
 
-## 9. Orchestrator notes
+## 9. AWS ECS Anywhere on external VMs
 
-Preserve these boundaries in Kubernetes, ECS, Nomad, Swarm, or equivalent platforms:
+AWS ECS Anywhere is the orchestrator-specific deployment target maintained by this repository. Kubernetes-specific deployment guidance is not maintained.
+
+ECS task definitions must preserve these boundaries:
 
 - UDP listener and service exposure;
 - CLI arguments rather than a separate environment-variable mapping;
@@ -382,36 +384,6 @@ Preserve these boundaries in Kubernetes, ECS, Nomad, Swarm, or equivalent platfo
 - `/app/keys` read-only when signing is enabled;
 - external/service port `53` targeting container port `53053` where possible; and
 - a stop grace period that permits the signal and updater join sequence.
-
-### Kubernetes
-
-Use a Service with `port: 53`, `protocol: UDP`, and `targetPort: 53053` when the process need not bind port `53`. This avoids a capability or sysctl.
-
-For a non-hostNetwork pod whose process must bind port `53`, set the pod-level network sysctl:
-
-```yaml
-spec:
-  securityContext:
-    runAsNonRoot: true
-    runAsUser: 65532
-    sysctls:
-      - name: net.ipv4.ip_unprivileged_port_start
-        value: "53"
-  containers:
-    - name: a-healthy-dns
-      securityContext:
-        allowPrivilegeEscalation: false
-        capabilities:
-          drop: ["ALL"]
-```
-
-Kubernetes lists `net.ipv4.ip_unprivileged_port_start` as a safe sysctl from 1.22 and states that `net.*` pod sysctls are not allowed with host networking; see the official [sysctl documentation](https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/). For `hostNetwork: true`, set the node/VM sysctl or use a platform-verified capability fallback.
-
-**Success criteria:** pod security context is accepted, endpoints are ready by the platform's selected DNS probe, and direct UDP queries to the Service and pod path behave as intended.
-
-**Failure and next diagnostic:** a rejected pod indicates security policy/sysctl admission; a running pod with an unreachable Service indicates selector, endpoint, UDP service, or network-policy configuration.
-
-### AWS ECS Anywhere / external VMs
 
 Use `EXTERNAL` compatibility. AWS documents that external instances do not support `awsvpc`, service load balancing, or service discovery; tasks use `bridge`, `host`, or `none` networking. See [Amazon ECS clusters for external instances](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-anywhere.html).
 

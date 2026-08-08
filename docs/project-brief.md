@@ -24,7 +24,7 @@ The intended operator can delegate or directly query an authoritative zone, expo
 - a small service zone whose `A` answers should remove unreachable backends;
 - a mixed zone where only selected names need health-aware publication;
 - several equivalent domain names that should share publication and health state;
-- a direct Python process or a hardened, non-root container deployment.
+- a direct Python process, a hardened non-root Docker deployment, or an AWS ECS Anywhere task on an external VM.
 
 The server has no database, replication protocol, or live control plane. Each instance derives its own active zone from startup configuration and local health observations.
 
@@ -37,7 +37,7 @@ The server has no database, replication protocol, or live control plane. Each in
 - Atomic replacement of a versioned in-memory zone while queries continue reading a consistent version.
 - Exact negative-response behaviour, malformed-query handling, fixed-512-byte EDNS(0) interoperability, UDP truncation, and RFC 8482 `QTYPE=ANY` minimization within the declared [Level 1 protocol target](RFC-conformance.md#3-level-1-protocol-target).
 - Optional DNSSEC signing that publishes generated DNSKEY, NSEC, and RRSIG artifacts.
-- Direct CLI and Docker execution with startup-time arguments.
+- Direct CLI, Docker, and AWS ECS Anywhere deployment through one startup-time CLI surface.
 - Graceful `SIGINT` and `SIGTERM` shutdown.
 
 ## Goals
@@ -135,6 +135,6 @@ When a health-checked address changes from healthy to unhealthy, it disappears o
 | Components, flows, concurrency, lifecycle, and dependency direction | [Architecture](architecture.md) |
 | Exact DNS wire behaviour and evidence | [RFC conformance](RFC-conformance.md) |
 | CLI formats, defaults, validation, and interactions | [Configuration reference](configuration-reference.md) |
-| Docker deployment, port 53, keys, hardening, and upgrades | [Docker deployment](docker.md) |
+| Docker and AWS ECS Anywhere deployment, port 53, keys, hardening, and upgrades | [Docker deployment](docker.md) |
 | Runtime diagnosis | [Troubleshooting](troubleshooting.md) |
 | Current source symbols and extension mechanics | [Implementation references](table-of-contents.md#implementation-references) |

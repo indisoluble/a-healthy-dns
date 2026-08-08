@@ -18,7 +18,7 @@ That route explains identity, scope, lifecycle, components, flows, concurrency, 
 | Understand the use case, modes, lifecycle, goals, and non-goals | [Project brief](project-brief.md) |
 | Recover the system model and concurrency boundaries | [Architecture](architecture.md) |
 | Run locally from source | [`README.md`](../README.md#quick-start-from-source), then [configuration](configuration-reference.md) |
-| Deploy or harden with Docker | [Docker deployment](docker.md) |
+| Deploy or harden with Docker or AWS ECS Anywhere | [Docker deployment](docker.md) |
 | Configure records, zones, nameservers, timing, or signing | [Configuration reference](configuration-reference.md) |
 | Understand DNS response codes, flags, sections, and supported RFCs | [RFC conformance](RFC-conformance.md) |
 | Diagnose a missing, stale, refused, or unexpected answer | [Troubleshooting](troubleshooting.md) |
@@ -38,7 +38,7 @@ That route explains identity, scope, lifecycle, components, flows, concurrency, 
 | Add, move, or layer source code | [Engineering rules](engineering-rules.md) -> [package and module layout](implementation/package-and-module-layout.md) |
 | Apply Python naming, imports, typing, or class layout | [Python conventions](implementation/python-conventions.md) |
 | Write or run tests | [Testing](testing.md) |
-| Change Docker image or deployment behaviour | [Docker deployment](docker.md) plus [container build rules](engineering-rules.md#container-build-rules) |
+| Change Docker image or Docker/ECS Anywhere deployment behaviour | [Docker deployment](docker.md) plus [container build rules](engineering-rules.md#container-build-rules) |
 | Diagnose runtime behaviour | [Troubleshooting](troubleshooting.md), then the owner linked from the relevant symptom |
 | Change CI gates or workflow dependencies | [Workflow](workflow.md) and `.github/workflows/` |
 | Prepare or correct a release | [Release](release.md) |
@@ -72,7 +72,7 @@ That route explains identity, scope, lifecycle, components, flows, concurrency, 
 
 - [RFC conformance](RFC-conformance.md) — authoritative UDP wire contract, applicable RFCs, exact scope, evidence, and gaps.
 - [Configuration reference](configuration-reference.md) — CLI arguments, formats, defaults, validation, interactions, and examples.
-- [Docker deployment](docker.md) — container contract, deployment patterns, port 53, keys, hardening, shutdown, verification, and upgrades.
+- [Docker deployment](docker.md) — container contract, Docker and ECS Anywhere deployment patterns, port 53, keys, hardening, shutdown, verification, and upgrades.
 - [Troubleshooting](troubleshooting.md) — symptom-led diagnosis, evidence, interpretation, logs, and incident handoff.
 - [Workflow](workflow.md) — development validation, CI gates, documentation synchronization, and review readiness.
 - [Release](release.md) — versioning, compatibility, tagging, packaging, Docker publication, verification, and correction.
@@ -102,7 +102,7 @@ The listed document owns the detailed explanation at that abstraction level. Oth
 | Package dependency direction | [Architecture](architecture.md#package-dependency-direction) | Implementation references map current modules onto the layers. |
 | Physical package and file placement | [Package and module layout](implementation/package-and-module-layout.md) | Engineering rules link to the placement guide. |
 | Python implementation conventions | [Python conventions](implementation/python-conventions.md) | Test-only conventions remain in testing. |
-| Docker deployment and hardening | [Docker deployment](docker.md) | Engineering rules own repository-side image constraints. |
+| Docker and ECS Anywhere deployment and hardening | [Docker deployment](docker.md) | Engineering rules own repository-side image constraints. |
 | Port-53 security model and rationale | [D008](decisions.md#d008---use-network-namespace-sysctl-as-the-canonical-privileged-port-binding-strategy) | R24 states the durable constraint. |
 | Port-53 deployment procedure | [Docker deployment](docker.md#bridge-deployment-on-host-port-53) | Runtime-specific prerequisites and verification stay operational. |
 | Runtime diagnostics and logging evidence | [Troubleshooting](troubleshooting.md) | Deployment setup stays in Docker. |

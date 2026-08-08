@@ -15,7 +15,7 @@ The [project brief](project-brief.md) owns purpose and non-goals; [architecture]
 | Base generated data | Apex `SOA` and `NS` records plus publishable `A` records |
 | Health mechanism | TCP connection attempts for health-checked entries |
 | Configuration lifetime | Startup-only; no live reload |
-| Deployment forms | Direct CLI process and Docker container |
+| Deployment forms | Direct CLI process, Docker container, and AWS ECS Anywhere task on an external VM |
 
 Protocol details within and beyond these boundaries are normative in the [Level 1 protocol target](RFC-conformance.md#3-level-1-protocol-target).
 
@@ -59,10 +59,11 @@ NXDOMAIN versus NODATA, negative SOA authority, opcode and question-count handli
 
 The selected versioned-zone mechanism, one-writer model, thread lifecycle, and dependency boundaries are architectural or implementation concerns rather than additional product requirements.
 
-## Docker and security
+## Docker, ECS Anywhere, and security
 
 - **R23** DNSSEC private keys must be optional, loaded only when explicitly configured, and never required for unsigned operation.
 - **R24** The production container must run the application as the Chainguard non-root uid `65532`. Standard host-port-53 exposure must be possible while the DNS process listens on a non-privileged container port. If the process itself must bind port `53`, deployment must use the accepted network-namespace sysctl strategy or a verified runtime-specific capability fallback; the image must not be changed to run as root or gain baked-in file capabilities. The rationale is recorded in [D008](decisions.md#d008---use-network-namespace-sysctl-as-the-canonical-privileged-port-binding-strategy), and exact procedures belong to [Docker deployment](docker.md).
 - **R25** `/app/keys` must remain the container mount point for DNSSEC private keys. Operator examples must keep key mounts read-only and ensure the non-root process can read the mounted key.
+- **R26** The production container must support AWS ECS Anywhere (`EXTERNAL`) deployment on external VMs while preserving the direct Docker runtime contract for CLI configuration, non-root identity, DNSSEC key mounts, UDP exposure, and privileged-port handling. Exact bridge and host-network procedures belong to [Docker deployment](docker.md#9-aws-ecs-anywhere-on-external-vms).
 
 Container base-image and build invariants are repository engineering rules; deployment prerequisites, consequences, verification, and recovery steps are owned by [Docker deployment](docker.md).

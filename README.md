@@ -10,7 +10,7 @@
 - A **static entry** is published without probing its IP addresses.
 - A **health-checked entry** is published only while a TCP connection to its configured health port succeeds.
 
-The server is intended for operators who need a small, startup-configured authoritative service whose in-memory answers follow backend reachability. It is not a recursive resolver or a general-purpose authoritative DNS implementation.
+The server is intended for operators who need a small, startup-configured authoritative service whose in-memory answers follow backend reachability. It can run directly, as a Docker container, or as an AWS ECS Anywhere task on an external VM. It is not a recursive resolver or a general-purpose authoritative DNS implementation.
 
 ## Quick start with Docker
 
@@ -82,6 +82,6 @@ The returning-maintainer path is **README -> [Project brief](docs/project-brief.
 | Understand durable behaviour and constraints | [Requirements](docs/requirements.md) |
 | Understand components, flows, concurrency, and invariants | [Architecture](docs/architecture.md) |
 | Verify DNS response semantics and RFC scope | [RFC conformance](docs/RFC-conformance.md) |
-| Deploy and harden the container | [Docker deployment](docs/docker.md) |
+| Deploy and harden with Docker or AWS ECS Anywhere | [Docker deployment](docs/docker.md) |
 | Diagnose a missing or unexpected answer | [Troubleshooting](docs/troubleshooting.md) |
 | Find implementation, testing, CI, or release guidance | [Documentation index](docs/table-of-contents.md) |

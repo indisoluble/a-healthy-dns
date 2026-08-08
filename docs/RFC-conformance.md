@@ -214,35 +214,21 @@ No remaining Level 1 gaps in RFC 1123 coverage.
 
 ---
 
-### 5.4 RFC 3425 — Obsoleting IQUERY
+### 5.4 RFC 1982 — Serial Number Arithmetic
 
-RFC 3425 — https://www.rfc-editor.org/rfc/rfc3425: updates RFC 1035 by making opcode 1 obsolete and saying name servers should return NOTIMP when an IQUERY request is received. For Level 1, the applicable behavior is rejection of IQUERY as an unsupported opcode.
-
-| Behaviour | Status | Notes |
-|---|---|---|
-| IQUERY requests return NOTIMP | **Implemented** | `DnsServerUdpHandler.handle()` returns `dns.rcode.NOTIMP` without AA for every parsed non-QUERY opcode. Unit tests exercise opcode 1 (IQUERY) directly, as well as other unsupported opcodes. |
-| Historical inverse-query lookup semantics | **Out of Level 1 scope** | IQUERY is obsolete and is intentionally not implemented. |
-
-No remaining Level 1 gaps in RFC 3425 coverage.
-
----
-
-### 5.5 RFC 3597 — Handling of Unknown DNS Resource Record (RR) Types
-
-RFC 3597 — https://www.rfc-editor.org/rfc/rfc3597: defines how DNS implementations handle RR types whose RDATA format they do not understand. For Level 1, the applicable behavior is limited to query-response robustness for ordinary unknown non-meta data types. The project does not load arbitrary master files, receive zone transfers, or serve unknown RR data.
+RFC 1982 — https://www.rfc-editor.org/rfc/rfc1982: updates RFC 1034 and RFC 1035 by defining serial number arithmetic for DNS SOA serial numbers. For Level 1, the applicable behavior is publication of an SOA serial in the 32-bit unsigned DNS SOA serial number space.
 
 | Behaviour | Status | Notes |
 |---|---|---|
-| Unknown numeric non-meta RR type query at an existing owner name receives a normal NODATA response | **Implemented** | `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_3597.py` sends an unknown numeric `TYPE####` query for an existing owner name and asserts a normal NOERROR/empty-answer response with SOA authority. |
-| Unknown numeric non-meta RR type query at an absent in-zone owner name with no subtree receives NXDOMAIN | **Implemented** | `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_3597.py` sends an unknown numeric `TYPE####` query for an absent in-zone owner name with no subtree and asserts NXDOMAIN with SOA authority. |
-| Transparent loading, storage, transfer, and serving of unknown RR data | **Out of Level 1 scope** | Level 1 generates A, NS, and SOA records only, plus optional DNSSEC artifacts when signing is enabled. The server does not load arbitrary zone files, accept zone transfers, or publish unknown-RR RDATA. |
-| Generic master-file representation and DNSSEC canonical form for unknown RR data | **Out of Level 1 scope** | These requirements apply to arbitrary unknown RR data handling, which is not a Level 1 product capability. |
+| SOA serial is an unsigned 32-bit value | **Implemented** | `uint32_current_time()` returns the current Unix timestamp as an integer and raises `OverflowError` if it exceeds `2^32 - 1`; `iter_soa_record()` uses that value as the SOA serial. |
+| Consecutive generated SOA serials do not repeat within the same process | **Implemented** | `_iter_soa_serial()` waits for the timestamp to change when a duplicate timestamp would be emitted. |
+| Serial-number comparison and secondary-transfer arithmetic | **Out of Level 1 scope** | The server does not implement secondary-server behavior, AXFR/IXFR, or SOA serial comparison against another zone copy. |
 
-No remaining Level 1 gaps in RFC 3597 coverage.
+No remaining Level 1 gaps in RFC 1982 coverage.
 
 ---
 
-### 5.6 RFC 2181 — Clarifications to the DNS Specification
+### 5.5 RFC 2181 — Clarifications to the DNS Specification
 
 RFC 2181 — https://www.rfc-editor.org/rfc/rfc2181: §6.1 clarifies zone authority and says a server for one zone should not return authoritative answers for names in another zone.
 
@@ -263,21 +249,50 @@ No remaining Level 1 gaps in RFC 2181 coverage.
 
 ---
 
-### 5.7 RFC 1982 — Serial Number Arithmetic
+### 5.6 RFC 2308 — Negative Caching of DNS Queries
 
-RFC 1982 — https://www.rfc-editor.org/rfc/rfc1982: updates RFC 1034 and RFC 1035 by defining serial number arithmetic for DNS SOA serial numbers. For Level 1, the applicable behavior is publication of an SOA serial in the 32-bit unsigned DNS SOA serial number space.
+RFC 2308 — https://www.rfc-editor.org/rfc/rfc2308: NXDOMAIN (§3) and NODATA/NOERROR (§2.1) responses must include the matched zone apex SOA in the authority section for correct negative caching. §5 defines the negative-response TTL as the minimum of the SOA RR TTL and `SOA.MINIMUM`; `SOA.MINIMUM` is populated here via `calculate_soa_min_ttl()` in `records/time.py`, and the emitted authority SOA RRset TTL is trimmed in the UDP handler.
 
 | Behaviour | Status | Notes |
 |---|---|---|
-| SOA serial is an unsigned 32-bit value | **Implemented** | `uint32_current_time()` returns the current Unix timestamp as an integer and raises `OverflowError` if it exceeds `2^32 - 1`; `iter_soa_record()` uses that value as the SOA serial. |
-| Consecutive generated SOA serials do not repeat within the same process | **Implemented** | `_iter_soa_serial()` waits for the timestamp to change when a duplicate timestamp would be emitted. |
-| Serial-number comparison and secondary-transfer arithmetic | **Out of Level 1 scope** | The server does not implement secondary-server behavior, AXFR/IXFR, or SOA serial comparison against another zone copy. |
+| SOA record with correct `MINIMUM` field exists in zone | **Implemented** | `soa_record.py` populates the minimum TTL from `calculate_soa_min_ttl()` |
+| SOA in authority section for NXDOMAIN (RFC 2308 §3) | **Implemented** | `_build_authority_with_apex_soa()` in `indisoluble/a_healthy_dns/dns_server_udp_handler.py` retrieves the apex SOA data and returns an authority RRset named at the matched hosted or alias zone apex; `DnsServerUdpHandler._update_response()` appends the outcome authority RRsets to `response.authority`. |
+| Negative-response SOA RRset TTL uses `min(SOA TTL, SOA.MINIMUM)` (RFC 2308 §5) | **Implemented** | `_build_authority_with_apex_soa()` sets the emitted authority SOA RRset TTL to the lower of the stored SOA rdataset TTL and the SOA RDATA `minimum` value |
+| SOA in authority section for NODATA (RFC 2308 §2.1) | **Implemented** | Same helper populates the authority section for NOERROR/empty-answer responses using the matched hosted or alias zone apex |
 
-No remaining Level 1 gaps in RFC 1982 coverage.
+No remaining Level 1 gaps in RFC 2308 coverage.
 
 ---
 
-### 5.8 RFC 4343 — DNS Case Insensitivity Clarification
+### 5.7 RFC 3425 — Obsoleting IQUERY
+
+RFC 3425 — https://www.rfc-editor.org/rfc/rfc3425: updates RFC 1035 by making opcode 1 obsolete and saying name servers should return NOTIMP when an IQUERY request is received. For Level 1, the applicable behavior is rejection of IQUERY as an unsupported opcode.
+
+| Behaviour | Status | Notes |
+|---|---|---|
+| IQUERY requests return NOTIMP | **Implemented** | `DnsServerUdpHandler.handle()` returns `dns.rcode.NOTIMP` without AA for every parsed non-QUERY opcode. Unit tests exercise opcode 1 (IQUERY) directly, as well as other unsupported opcodes. |
+| Historical inverse-query lookup semantics | **Out of Level 1 scope** | IQUERY is obsolete and is intentionally not implemented. |
+
+No remaining Level 1 gaps in RFC 3425 coverage.
+
+---
+
+### 5.8 RFC 3597 — Handling of Unknown DNS Resource Record (RR) Types
+
+RFC 3597 — https://www.rfc-editor.org/rfc/rfc3597: defines how DNS implementations handle RR types whose RDATA format they do not understand. For Level 1, the applicable behavior is limited to query-response robustness for ordinary unknown non-meta data types. The project does not load arbitrary master files, receive zone transfers, or serve unknown RR data.
+
+| Behaviour | Status | Notes |
+|---|---|---|
+| Unknown numeric non-meta RR type query at an existing owner name receives a normal NODATA response | **Implemented** | `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_3597.py` sends an unknown numeric `TYPE####` query for an existing owner name and asserts a normal NOERROR/empty-answer response with SOA authority. |
+| Unknown numeric non-meta RR type query at an absent in-zone owner name with no subtree receives NXDOMAIN | **Implemented** | `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_3597.py` sends an unknown numeric `TYPE####` query for an absent in-zone owner name with no subtree and asserts NXDOMAIN with SOA authority. |
+| Transparent loading, storage, transfer, and serving of unknown RR data | **Out of Level 1 scope** | Level 1 generates A, NS, and SOA records only, plus optional DNSSEC artifacts when signing is enabled. The server does not load arbitrary zone files, accept zone transfers, or publish unknown-RR RDATA. |
+| Generic master-file representation and DNSSEC canonical form for unknown RR data | **Out of Level 1 scope** | These requirements apply to arbitrary unknown RR data handling, which is not a Level 1 product capability. |
+
+No remaining Level 1 gaps in RFC 3597 coverage.
+
+---
+
+### 5.9 RFC 4343 — DNS Case Insensitivity Clarification
 
 RFC 4343 — https://www.rfc-editor.org/rfc/rfc4343: updates RFC 1034, RFC 1035, and RFC 2181 by clarifying that ASCII DNS label matching is case-insensitive while output case may be preserved or normalized without changing RRset completeness.
 
@@ -291,7 +306,7 @@ No remaining Level 1 gaps in RFC 4343 coverage.
 
 ---
 
-### 5.9 RFC 4592 — The Role of Wildcards in the Domain Name System
+### 5.10 RFC 4592 — The Role of Wildcards in the Domain Name System
 
 RFC 4592 — https://www.rfc-editor.org/rfc/rfc4592: updates RFC 1034 by refining DNS name-existence rules. For Level 1, the applicable material is not wildcard synthesis; it is the definition that a node exists when it owns at least one RRset or has descendants that own RRsets. That makes empty non-terminals existing names.
 
@@ -305,7 +320,27 @@ No remaining Level 1 gaps in RFC 4592 empty non-terminal coverage.
 
 ---
 
-### 5.10 RFC 8020 — NXDOMAIN: There Really Is Nothing Underneath
+### 5.11 RFC 6891 — Extension Mechanisms for DNS (EDNS(0))
+
+RFC 6891 — https://www.rfc-editor.org/rfc/rfc6891 defines the OPT pseudo-record, request and response version signaling, UDP payload advertisement, extended response codes, flags, and options. Level 1 claims only a fixed-512-byte interoperability subset: EDNS framing is accepted, but it does not increase the server's UDP response limit or activate option-specific behavior.
+
+| Behaviour | Status | Notes |
+|---|---|---|
+| Plain query receives no response OPT | **Implemented** | `_make_response_message()` preserves unextended DNS framing when the parsed request has no OPT record. |
+| Valid EDNS(0) query receives one response OPT | **Implemented** | `_make_response_message()` asks dnspython to advertise the shared 512-byte payload constant. The response OPT uses version 0, carries no options or EDNS flags, and automatic response padding is disabled. |
+| Request payload advertisements below 512 are treated as 512 | **Implemented** | The response always advertises 512 and serialization permits up to 512 bytes, including when the request OPT CLASS field advertises a smaller value. |
+| Request payload advertisements above 512 do not widen responses | **Implemented Level 1 policy** | The server advertises and serializes at 512 bytes. An oversized response retains the response OPT, stays within 512 bytes, and sets `TC`; larger-payload negotiation is deliberately declined. |
+| Unsupported EDNS versions receive `BADVERS` | **Implemented** | `_validate_edns_version()` runs before opcode, question-count, class, and zone processing. A version above 0 returns a non-authoritative `BADVERS` response with an EDNS(0), 512-byte OPT and no answer or authority data. |
+| Duplicate, malformed, or misplaced OPT records receive `FORMERR` | **Implemented** | `dns.message.from_wire()` remains the parser boundary. Its OPT structural errors follow the existing recoverable malformed-wire path, which emits non-authoritative `FORMERR` without attempting zone lookup. |
+| Unknown options are ignored | **Implemented** | Parsed request options are not copied or processed, and the response OPT option set is empty. Padding and unknown-option conformance tests exercise this path. |
+| Reserved EDNS flags are ignored and zero in responses | **Implemented** | Request EDNS flags are not copied. The response OPT flag field is clear; the request DO bit likewise has no response or DNSSEC semantics in this subset. |
+| Larger UDP payloads, recognized option semantics, response padding, and DO-driven DNSSEC behavior | **Out of Level 1 scope** | The fixed 512-byte envelope is not a claim of full EDNS or full DNSSEC authoritative-server behavior. |
+
+No remaining Level 1 gaps in the declared RFC 6891 fixed-512-byte subset.
+
+---
+
+### 5.12 RFC 8020 — NXDOMAIN: There Really Is Nothing Underneath
 
 RFC 8020 — https://www.rfc-editor.org/rfc/rfc8020: updates RFC 1034 and RFC 2308 by clarifying that NXDOMAIN means the queried name and its descendants do not exist, and that empty non-terminals must receive NODATA.
 
@@ -316,37 +351,6 @@ RFC 8020 — https://www.rfc-editor.org/rfc/rfc8020: updates RFC 1034 and RFC 23
 | Resolver NXDOMAIN-cut caching behavior | **Out of Level 1 scope** | The server is authoritative-only and does not implement recursive resolver caching. |
 
 No remaining Level 1 gaps in RFC 8020 empty non-terminal coverage.
-
----
-
-### 5.11 RFC 8767 — Serving Stale Data to Improve DNS Resiliency
-
-RFC 8767 — https://www.rfc-editor.org/rfc/rfc8767: defines recursive resolver serve-stale behavior and updates the DNS TTL definition used by RFC 1035 and RFC 2181, including a recommended cap of 604,800 seconds (seven days). For Level 1, only the updated TTL definition for TTL-bearing authoritative responses applies.
-
-| Behaviour | Status | Notes |
-|---|---|---|
-| A, NS, SOA, and negative-response SOA authority RRsets carry TTL values | **Implemented** | All generated TTLs apply the RFC 8767 recommended cap: `0 <= TTL <= 604800`. TTL calculator helpers in `records/time.py` clamp their outputs, and negative-response SOA authority TTL is computed as `min(SOA TTL, SOA.MINIMUM)` from those capped values. SOA maintenance intervals and RRSIG validity timestamps are distinct fields outside this TTL claim. |
-| Recursive resolver serve-stale behavior and stale-cache timers | **Out of Level 1 scope** | The server is authoritative-only and does not cache resolver data or serve stale resolver answers. |
-
-No remaining Level 1 gaps in RFC 8767 TTL definition coverage.
-
----
-
-### 5.12 RFC 8906 — A Common Operational Problem in DNS Servers: Failure to Communicate
-
-RFC 8906 — https://www.rfc-editor.org/rfc/rfc8906: documents Best Current Practice for avoiding DNS server non-response or incorrect response structure. For Level 1, the applicable material is the Basic DNS guidance for zone-existence queries, unknown or unsupported RR types, DNS request flags, recursive queries sent to non-recursive servers, and unknown opcodes.
-
-| Behaviour | Status | Notes |
-|---|---|---|
-| SOA query for a served zone receives an SOA answer | **Implemented** | Positive SOA queries for the hosted apex return NOERROR with the apex SOA in the answer section. |
-| Unsupported known RR type at an existing owner name receives NODATA | **Implemented** | Existing tests query AAAA at an owner name that exists with A data and assert NOERROR with an empty answer and SOA authority. |
-| Unknown numeric RR type receives a normal DNS response instead of being dropped | **Implemented** | `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_3597.py` sends an unknown numeric `TYPE####` query and asserts the response is NODATA (existing owner) or NXDOMAIN (absent owner), with SOA authority. |
-| DNS queries with request flags set receive a response and unsupported response header bits are not copied | **Implemented** | `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_8906.py` asserts RD is preserved and RA/AD/CD/Z are clear in NOERROR responses; `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_1035.py` asserts FORMERR header recovery preserves only opcode and RD. |
-| Unknown or unimplemented opcodes return NOTIMP | **Implemented** | `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_3425.py` covers IQUERY, and `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_8906.py` covers STATUS, NOTIFY, UPDATE, and an unassigned opcode value, all returning NOTIMP without AA. |
-| TCP and broader EDNS response robustness | **Partially outside Level 1 scope** | Level 1 is UDP-only and implements only the fixed-512-byte EDNS(0) subset specified under RFC 6891 below. Larger payload negotiation and option semantics remain outside scope. |
-| Firewall, packet scrubber, whole-answer cache, remediation, and operator testing guidance | **Out of Level 1 scope** | These are operational deployment and ecosystem testing topics, not in-process authoritative UDP response semantics. |
-
-No remaining Level 1 gaps in RFC 8906 basic DNS response robustness coverage.
 
 ---
 
@@ -368,7 +372,38 @@ No remaining Level 1 gaps in RFC 8482 minimized-response coverage.
 
 ---
 
-### 5.14 RFC 9619 — In the DNS, QDCOUNT Is (Usually) One
+### 5.14 RFC 8767 — Serving Stale Data to Improve DNS Resiliency
+
+RFC 8767 — https://www.rfc-editor.org/rfc/rfc8767: defines recursive resolver serve-stale behavior and updates the DNS TTL definition used by RFC 1035 and RFC 2181, including a recommended cap of 604,800 seconds (seven days). For Level 1, only the updated TTL definition for TTL-bearing authoritative responses applies.
+
+| Behaviour | Status | Notes |
+|---|---|---|
+| A, NS, SOA, and negative-response SOA authority RRsets carry TTL values | **Implemented** | All generated TTLs apply the RFC 8767 recommended cap: `0 <= TTL <= 604800`. TTL calculator helpers in `records/time.py` clamp their outputs, and negative-response SOA authority TTL is computed as `min(SOA TTL, SOA.MINIMUM)` from those capped values. SOA maintenance intervals and RRSIG validity timestamps are distinct fields outside this TTL claim. |
+| Recursive resolver serve-stale behavior and stale-cache timers | **Out of Level 1 scope** | The server is authoritative-only and does not cache resolver data or serve stale resolver answers. |
+
+No remaining Level 1 gaps in RFC 8767 TTL definition coverage.
+
+---
+
+### 5.15 RFC 8906 — A Common Operational Problem in DNS Servers: Failure to Communicate
+
+RFC 8906 — https://www.rfc-editor.org/rfc/rfc8906: documents Best Current Practice for avoiding DNS server non-response or incorrect response structure. For Level 1, the applicable material is the Basic DNS guidance for zone-existence queries, unknown or unsupported RR types, DNS request flags, recursive queries sent to non-recursive servers, and unknown opcodes.
+
+| Behaviour | Status | Notes |
+|---|---|---|
+| SOA query for a served zone receives an SOA answer | **Implemented** | Positive SOA queries for the hosted apex return NOERROR with the apex SOA in the answer section. |
+| Unsupported known RR type at an existing owner name receives NODATA | **Implemented** | Existing tests query AAAA at an owner name that exists with A data and assert NOERROR with an empty answer and SOA authority. |
+| Unknown numeric RR type receives a normal DNS response instead of being dropped | **Implemented** | `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_3597.py` sends an unknown numeric `TYPE####` query and asserts the response is NODATA (existing owner) or NXDOMAIN (absent owner), with SOA authority. |
+| DNS queries with request flags set receive a response and unsupported response header bits are not copied | **Implemented** | `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_8906.py` asserts RD is preserved and RA/AD/CD/Z are clear in NOERROR responses; `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_1035.py` asserts FORMERR header recovery preserves only opcode and RD. |
+| Unknown or unimplemented opcodes return NOTIMP | **Implemented** | `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_3425.py` covers IQUERY, and `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_8906.py` covers STATUS, NOTIFY, UPDATE, and an unassigned opcode value, all returning NOTIMP without AA. |
+| TCP and broader EDNS response robustness | **Partially outside Level 1 scope** | Level 1 is UDP-only and implements only the fixed-512-byte EDNS(0) subset specified under RFC 6891 below. Larger payload negotiation and option semantics remain outside scope. |
+| Firewall, packet scrubber, whole-answer cache, remediation, and operator testing guidance | **Out of Level 1 scope** | These are operational deployment and ecosystem testing topics, not in-process authoritative UDP response semantics. |
+
+No remaining Level 1 gaps in RFC 8906 basic DNS response robustness coverage.
+
+---
+
+### 5.16 RFC 9619 — In the DNS, QDCOUNT Is (Usually) One
 
 RFC 9619 — https://www.rfc-editor.org/rfc/rfc9619: updates RFC 1035 by forbidding standard-query (`OPCODE=0`) messages with `QDCOUNT > 1` and requiring `FORMERR` for those messages.
 
@@ -378,41 +413,6 @@ RFC 9619 — https://www.rfc-editor.org/rfc/rfc9619: updates RFC 1035 by forbidd
 | FORMERR for QDCOUNT = 0 | **Project Level 1 policy** | A standard query with no question cannot be evaluated against a hosted zone, so the handler returns `dns.rcode.FORMERR` without AA. |
 
 No remaining Level 1 gaps in RFC 9619 coverage.
-
----
-
-### 5.15 RFC 2308 — Negative Caching of DNS Queries
-
-RFC 2308 — https://www.rfc-editor.org/rfc/rfc2308: NXDOMAIN (§3) and NODATA/NOERROR (§2.1) responses must include the matched zone apex SOA in the authority section for correct negative caching. §5 defines the negative-response TTL as the minimum of the SOA RR TTL and `SOA.MINIMUM`; `SOA.MINIMUM` is populated here via `calculate_soa_min_ttl()` in `records/time.py`, and the emitted authority SOA RRset TTL is trimmed in the UDP handler.
-
-| Behaviour | Status | Notes |
-|---|---|---|
-| SOA record with correct `MINIMUM` field exists in zone | **Implemented** | `soa_record.py` populates the minimum TTL from `calculate_soa_min_ttl()` |
-| SOA in authority section for NXDOMAIN (RFC 2308 §3) | **Implemented** | `_build_authority_with_apex_soa()` in `indisoluble/a_healthy_dns/dns_server_udp_handler.py` retrieves the apex SOA data and returns an authority RRset named at the matched hosted or alias zone apex; `DnsServerUdpHandler._update_response()` appends the outcome authority RRsets to `response.authority`. |
-| Negative-response SOA RRset TTL uses `min(SOA TTL, SOA.MINIMUM)` (RFC 2308 §5) | **Implemented** | `_build_authority_with_apex_soa()` sets the emitted authority SOA RRset TTL to the lower of the stored SOA rdataset TTL and the SOA RDATA `minimum` value |
-| SOA in authority section for NODATA (RFC 2308 §2.1) | **Implemented** | Same helper populates the authority section for NOERROR/empty-answer responses using the matched hosted or alias zone apex |
-
-No remaining Level 1 gaps in RFC 2308 coverage.
-
----
-
-### 5.16 RFC 6891 — Extension Mechanisms for DNS (EDNS(0))
-
-RFC 6891 — https://www.rfc-editor.org/rfc/rfc6891 defines the OPT pseudo-record, request and response version signaling, UDP payload advertisement, extended response codes, flags, and options. Level 1 claims only a fixed-512-byte interoperability subset: EDNS framing is accepted, but it does not increase the server's UDP response limit or activate option-specific behavior.
-
-| Behaviour | Status | Notes |
-|---|---|---|
-| Plain query receives no response OPT | **Implemented** | `_make_response_message()` preserves unextended DNS framing when the parsed request has no OPT record. |
-| Valid EDNS(0) query receives one response OPT | **Implemented** | `_make_response_message()` asks dnspython to advertise the shared 512-byte payload constant. The response OPT uses version 0, carries no options or EDNS flags, and automatic response padding is disabled. |
-| Request payload advertisements below 512 are treated as 512 | **Implemented** | The response always advertises 512 and serialization permits up to 512 bytes, including when the request OPT CLASS field advertises a smaller value. |
-| Request payload advertisements above 512 do not widen responses | **Implemented Level 1 policy** | The server advertises and serializes at 512 bytes. An oversized response retains the response OPT, stays within 512 bytes, and sets `TC`; larger-payload negotiation is deliberately declined. |
-| Unsupported EDNS versions receive `BADVERS` | **Implemented** | `_validate_edns_version()` runs before opcode, question-count, class, and zone processing. A version above 0 returns a non-authoritative `BADVERS` response with an EDNS(0), 512-byte OPT and no answer or authority data. |
-| Duplicate, malformed, or misplaced OPT records receive `FORMERR` | **Implemented** | `dns.message.from_wire()` remains the parser boundary. Its OPT structural errors follow the existing recoverable malformed-wire path, which emits non-authoritative `FORMERR` without attempting zone lookup. |
-| Unknown options are ignored | **Implemented** | Parsed request options are not copied or processed, and the response OPT option set is empty. Padding and unknown-option conformance tests exercise this path. |
-| Reserved EDNS flags are ignored and zero in responses | **Implemented** | Request EDNS flags are not copied. The response OPT flag field is clear; the request DO bit likewise has no response or DNSSEC semantics in this subset. |
-| Larger UDP payloads, recognized option semantics, response padding, and DO-driven DNSSEC behavior | **Out of Level 1 scope** | The fixed 512-byte envelope is not a claim of full EDNS or full DNSSEC authoritative-server behavior. |
-
-No remaining Level 1 gaps in the declared RFC 6891 fixed-512-byte subset.
 
 ---
 

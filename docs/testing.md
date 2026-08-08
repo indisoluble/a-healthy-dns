@@ -91,6 +91,8 @@ This workflow covers:
 
 Use this level when behavior requires the built image, Docker networking, live TCP health checks, or Compose validation. These checks are not part of a local `pytest` run.
 
+The Docker workflow exercises the production container contract reused by ECS Anywhere, but it does not reproduce the AWS control plane, ECS agent, or external-VM networking.
+
 ## Executable evidence map
 
 Documentation remains the normative owner of product requirements and protocol scope; these tests are the corresponding executable evidence.
@@ -110,7 +112,7 @@ The [RFC conformance matrix](RFC-conformance.md#6-test-coverage-mapping) maps in
 
 ## Manual validation boundaries
 
-Manual `dig`, container-log, packet-path, and deployment checks complement automation; they do not replace the Python or Docker suites. Public delegation, upstream firewalls, runtime-specific privileged-port behavior, multi-node convergence, and resolver-side DNSSEC validation depend on an operator environment and are not reproduced by the repository's local unit/component tests. Use [Docker deployment](docker.md) for deployment success criteria and [Troubleshooting](troubleshooting.md) for evidence collection.
+Manual `dig`, container-log, packet-path, and deployment checks complement automation; they do not replace the Python or Docker suites. Public delegation, upstream firewalls, runtime-specific privileged-port behavior, ECS Anywhere task placement and external-VM networking, multi-node convergence, and resolver-side DNSSEC validation depend on an operator environment and are not reproduced by the repository's local unit/component tests. The repository has no live AWS or ECS CI environment. Use [Docker deployment](docker.md) for deployment success criteria and [Troubleshooting](troubleshooting.md) for evidence collection.
 
 ## Tests as documentation
 
