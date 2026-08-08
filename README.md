@@ -65,7 +65,7 @@ dig @127.0.0.1 -p 53053 www.example.local A
 ## Behaviour at a glance
 
 - The primary hosted zone and every configured alias zone expose the same active record state.
-- The base zone contains generated `SOA` and `NS` data plus publishable IPv4 `A` records. IPv6 answers, recursion, transfers, EDNS(0), and DNS-over-TCP are outside the supported scope.
+- The base zone contains generated `SOA` and `NS` data plus publishable IPv4 `A` records. Valid EDNS(0) requests receive a fixed 512-byte EDNS response envelope, but larger-payload negotiation and option-specific processing are not supported. IPv6 answers, recursion, transfers, and DNS-over-TCP remain outside scope.
 - A background updater probes only health-checked IPs, treats static IPs as publishable, and atomically replaces the active zone when publication state changes.
 - The query path reads a consistent zone version. Exact response codes, negative answers, malformed-packet handling, and RFC 8482 `ANY` minimization are defined in the [RFC conformance contract](docs/RFC-conformance.md).
 - Optional signing publishes generated DNSKEY, NSEC, and RRSIG artifacts. Full DNSSEC authoritative-server semantics are intentionally out of scope.

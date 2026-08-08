@@ -35,7 +35,7 @@ The server has no database, replication protocol, or live control plane. Each in
 - Static, health-checked, and mixed record configurations.
 - Continuous TCP health checks and automatic answer-set changes.
 - Atomic replacement of a versioned in-memory zone while queries continue reading a consistent version.
-- Exact negative-response behaviour, malformed-query handling, classic UDP truncation, and RFC 8482 `QTYPE=ANY` minimization within the declared [Level 1 protocol target](RFC-conformance.md#3-level-1-protocol-target).
+- Exact negative-response behaviour, malformed-query handling, fixed-512-byte EDNS(0) interoperability, UDP truncation, and RFC 8482 `QTYPE=ANY` minimization within the declared [Level 1 protocol target](RFC-conformance.md#3-level-1-protocol-target).
 - Optional DNSSEC signing that publishes generated DNSKEY, NSEC, and RRSIG artifacts.
 - Direct CLI and Docker execution with startup-time arguments.
 - Graceful `SIGINT` and `SIGTERM` shutdown.
@@ -57,11 +57,11 @@ The server has no database, replication protocol, or live control plane. Each in
 - AXFR, IXFR, dynamic update, notify, or cross-instance replication.
 - IPv6 `AAAA` publication.
 - CNAME, DNAME, wildcard synthesis, delegation referral, or glue construction.
-- EDNS(0), DNS Stateful Operations, or a general-purpose record-loading surface.
+- EDNS payloads larger than 512 bytes, EDNS option-specific processing, DNS Stateful Operations, or a general-purpose record-loading surface.
 - ICMP, HTTP, or application-specific health checks; checks are TCP-connect only.
 - Weighted, geographic, or policy-based traffic routing.
 - Live configuration reload; record and zone changes require restart.
-- Full DNSSEC authoritative-server semantics. Artifact generation does not add EDNS(0)/DO handling, automatic signed-answer augmentation, or authenticated denial.
+- Full DNSSEC authoritative-server semantics. The minimal EDNS(0) response envelope does not interpret the DO bit, automatically augment signed answers, or construct authenticated denial.
 
 The exact supported and unsupported wire behaviours are authoritative in [RFC conformance](RFC-conformance.md).
 
@@ -92,7 +92,7 @@ Configured `A` entries begin unpublished. Static addresses become publishable an
 
 ### Query flow
 
-Each UDP request is parsed and validated before it is matched to the primary or an alias zone. An in-zone query reads one committed zone version and returns an answer, NODATA, NXDOMAIN, or a minimized `ANY` response as defined by the protocol contract. Out-of-zone and unsupported-class queries are refused. The query path never performs a health check or writes zone state.
+Each UDP request is parsed and validated before it is matched to the primary or an alias zone. Plain requests remain plain DNS; a valid EDNS(0) request receives a fixed 512-byte EDNS(0) response envelope, while an unsupported EDNS version receives `BADVERS` before zone lookup. An in-zone query reads one committed zone version and returns an answer, NODATA, NXDOMAIN, or a minimized `ANY` response as defined by the protocol contract. Out-of-zone and unsupported-class queries are refused. The query path never performs a health check or writes zone state.
 
 ### Publication and health transitions
 

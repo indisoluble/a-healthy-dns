@@ -80,12 +80,13 @@ Material startup properties:
 The UDP serving loop handles requests on the serving thread; the background updater is the concurrent writer. For each datagram, the query path:
 
 1. rejects inbound response packets and handles malformed wire input according to the protocol contract;
-2. validates opcode, question count, and class;
-3. finds the most-specific matching primary or alias origin;
-4. opens a read transaction on the active zone;
-5. looks up the relative owner and requested type, including empty-non-terminal and RFC 8482 handling;
-6. constructs an authoritative or rejected response; and
-7. serializes it within the classic UDP size limit and sends it to the request source.
+2. preserves plain DNS framing or constructs a fixed-512-byte EDNS(0) response envelope, and rejects unsupported EDNS versions before ordinary question validation;
+3. validates opcode, question count, and class;
+4. finds the most-specific matching primary or alias origin;
+5. opens a read transaction on the active zone;
+6. looks up the relative owner and requested type, including empty-non-terminal and RFC 8482 handling;
+7. constructs an authoritative or rejected response; and
+8. serializes it within 512 bytes and sends it to the request source.
 
 No health probe or zone write is reachable from this path. The [RFC conformance contract](RFC-conformance.md) is authoritative for response codes, flags, sections, truncation, and unsupported behaviour. [Zone update and query processing](implementation/zone-update-and-query-processing.md#query-processing) owns the current source-level algorithm.
 
@@ -164,7 +165,7 @@ Signing is an optional updater concern:
 - the signer may add DNSKEY, NSEC, and RRSIG datasets;
 - the updater tracks a resign threshold and can rebuild even when health state is unchanged.
 
-The query handler has no DNSSEC-specific branch. Generated artifacts can be returned only through the ordinary exact-type lookup path when present. EDNS(0), DO-bit interpretation, automatic RRSIG attachment, and authenticated denial are outside the boundary.
+The query handler has no DNSSEC-specific branch. Generated artifacts can be returned only through the ordinary exact-type lookup path when present. The minimal EDNS(0) response envelope is transport framing only: DO-bit interpretation, automatic RRSIG attachment, authenticated denial, and other DNSSEC-aware query handling remain outside the boundary.
 
 Exact timing and signing mechanics are in [timing and DNSSEC](implementation/timing-and-dnssec.md); wire limitations are normative in [RFC conformance](RFC-conformance.md#what-level-1-does-not-cover).
 

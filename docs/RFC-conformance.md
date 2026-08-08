@@ -26,7 +26,7 @@ Do not use this document as an unqualified claim that A Healthy DNS implements e
 
 Current claim: **every necessary Level 1 RFC is fully covered under this document's definition**. The RFC applicability table below contains the complete RFC set needed to judge the declared Level 1 target, and the Level 1 behaviours documented here are implemented and covered by automated tests.
 
-That claim is scoped. For broad DNS RFCs such as RFC 1034 and RFC 1035, "covered" means the implementation satisfies the RFC requirements that apply to the declared Level 1 authoritative UDP target. It does not mean full-document compliance for unrelated resolver behavior, zone transfers, TCP transport, unsupported record types, EDNS(0), or DNSSEC proof semantics.
+That claim is scoped. For broad DNS RFCs such as RFC 1034, RFC 1035, and RFC 6891, "covered" means the implementation satisfies the RFC requirements that apply to the declared Level 1 authoritative UDP target. It does not mean full-document compliance for unrelated resolver behavior, zone transfers, TCP transport, unsupported record types, EDNS behavior beyond the fixed-512-byte subset, or DNSSEC proof semantics.
 
 A listed RFC is a Level 1 conformance dependency only when it appears in the RFC applicability table. RFCs mentioned in glossary notes, scope-boundary rows, or out-of-scope sections are supporting references, not conformance claims.
 
@@ -47,7 +47,7 @@ A Healthy DNS is an **authoritative DNS server**: it holds the definitive answer
 
 ### Why this scope exists
 
-The project needs DNS responses that recursive resolvers, monitoring tools, and operators can interpret correctly while keeping the product focused on health-aware authoritative answers. Level 1 therefore covers the minimum wire behavior needed for the supported product role: authoritative UDP answers for configured zones, correct negative responses, and predictable rejection of malformed or unsupported queries.
+The project needs DNS responses that recursive resolvers, monitoring tools, and operators can interpret correctly while keeping the product focused on health-aware authoritative answers. Level 1 therefore covers the minimum wire behavior needed for the supported product role: authoritative UDP answers for configured zones, correct negative responses, fixed-size EDNS(0) framing, and predictable rejection of malformed or unsupported queries.
 
 ### What Level 1 covers
 
@@ -61,6 +61,7 @@ Level 1 covers the minimum behaviour required to be a correct authoritative UDP 
 | Owner name is an empty non-terminal inside a hosted or alias zone | Return **NOERROR** with an empty answer section (a **NODATA** response) and the **AA** flag |
 | NODATA or NXDOMAIN response | Include the matched zone apex **SOA** record in the authority section, with the negative-response TTL set to the minimum of the SOA RR TTL and `SOA.MINIMUM` |
 | Query has malformed wire format with a recoverable DNS header (>= 12 bytes) | Return **FORMERR** without the **AA** flag |
+| Query contains duplicate, malformed, or misplaced OPT records | Retain parser-level rejection and return **FORMERR** without the **AA** flag |
 | Query payload is shorter than the DNS header (< 12 bytes) | Drop without a DNS response and log the rejection |
 | Incoming packet is a DNS response rather than a query (`QR=1`) | Drop the packet and log the rejection |
 | Query uses an unsupported opcode, including obsolete **IQUERY** | Return **NOTIMP** without the **AA** flag |
@@ -69,7 +70,10 @@ Level 1 covers the minimum behaviour required to be a correct authoritative UDP 
 | Query is for `QTYPE=ANY` at an existing owner name or empty non-terminal | Return **NOERROR** with the **AA** flag and one synthesized **HINFO** RRset whose CPU field is `RFC8482` and whose OS field is empty; the HINFO TTL is the same value this server would use for the matched apex SOA in a negative response: `min(SOA TTL, SOA.MINIMUM)` |
 | Query has more or fewer than exactly one question | Return **FORMERR** without the **AA** flag |
 | Query contains supported, reserved, or unknown DNS request flags | Do not drop the query solely because those flags are present; apply the Level 1 response flag policy |
-| UDP response would exceed the classic DNS UDP payload limit | Return a response no larger than **512 bytes** with the **TC** (truncated) flag set |
+| Query has no OPT record | Return a response with no OPT record |
+| Query contains one valid EDNS(0) OPT record | Include exactly one EDNS(0) response OPT advertising **512 bytes**; treat lower request advertisements as 512, decline larger negotiation, ignore request DO/reserved flags and options, and emit no EDNS flags, options, or padding |
+| Query requests an EDNS version above 0 | Before ordinary opcode, question-count, class, or zone processing, return non-authoritative **BADVERS** with one EDNS(0) OPT advertising **512 bytes** and no answer or authority data |
+| UDP response would exceed 512 bytes, including when the request advertises a larger EDNS payload | Return a response no larger than **512 bytes** with the **TC** (truncated) flag set while retaining the response OPT for a valid EDNS request |
 | DNS response wire encoding | Use DNS message serialization that applies standard name compression and leaves unused or unsupported DNS response header bits clear |
 | DNS owner-name matching for hosted zones, alias zones, and zone nodes | Treat ASCII case differences as equivalent for lookup and authority decisions |
 | SOA response | Publish an unsigned 32-bit SOA serial value |
@@ -79,13 +83,13 @@ Level 1 covers the minimum behaviour required to be a correct authoritative UDP 
 
 - Recursive or iterative resolution
 - Zone transfers (AXFR / IXFR), including RFC 5936 AXFR behavior
-- EDNS(0) extension processing, including RFC 6891 OPT processing
+- EDNS payload negotiation above 512 bytes, recognized option semantics, response padding, and EDNS-driven query behavior beyond the fixed framing defined above
 - TCP transport, including RFC 7766 DNS-over-TCP requirements
 - IPv6 (AAAA records)
 - CNAME, DNAME, or other xNAME redirection-chain processing
 - DNS Stateful Operations (DSO), including RFC 8490 session semantics
 - Delegation referral and glue response construction, including RFC 9471 referral-glue behavior
-- Full DNSSEC authoritative-server behavior, including EDNS(0)/DO processing, automatic inclusion of RRSIG RRsets with signed answers, DNSSEC negative-denial proofs, DNSSEC algorithm policy enforcement, and DNSSEC-aware query handling. When DNSSEC is enabled, the current signing path delegates to `dnspython` and may add DNSKEY, NSEC, and RRSIG rdatasets to the zone; those rdatasets are served only through the same exact-type lookup path used for ordinary zone data, not through DNSSEC-specific response logic.
+- Full DNSSEC authoritative-server behavior, including DO-bit interpretation, automatic inclusion of RRSIG RRsets with signed answers, DNSSEC negative-denial proofs, DNSSEC algorithm policy enforcement, and DNSSEC-aware query handling. When DNSSEC is enabled, the current signing path delegates to `dnspython` and may add DNSKEY, NSEC, and RRSIG rdatasets to the zone; those rdatasets are served only through the same exact-type lookup path used for ordinary zone data, not through DNSSEC-specific response logic.
 
 ### Key term glossary
 
@@ -95,8 +99,8 @@ Level 1 covers the minimum behaviour required to be a correct authoritative UDP 
 | **NXDOMAIN** | "Non-Existent Domain" — the queried name and all names below it do not exist in the zone |
 | **NODATA / NOERROR empty answer** | The queried name exists but has no records of the requested type; the response code is NOERROR (not an error) and the answer section is empty |
 | **SOA in authority** | For negative responses (NXDOMAIN and NODATA) the server includes the matched hosted or alias zone's Start of Authority record in the authority section so that negative caching behaviour is well-defined. The authority SOA RRset TTL is the negative-cache TTL, not necessarily the stored apex SOA TTL |
-| **Non-meta RR type** | An ordinary resource-record type query handled as data lookup when unsupported, such as `AAAA` or an unknown `TYPE####` data type under RFC 3597 and current DNS registry terminology. This excludes special operation or extension query types such as `ANY`, which has its own RFC 8482 policy in Level 1, and out-of-scope query types such as `AXFR`, `IXFR`, and `OPT`/EDNS(0). |
-| **Level 1 response flag policy** | Responses set `QR`; preserve request `RD`; set `AA` only for authoritative in-zone responses; set `TC` only when UDP truncation occurs; and leave `RA`, `AD`, `CD`, and still-reserved header bits clear because recursion, DNSSEC signalling, and EDNS(0) are outside Level 1. |
+| **Non-meta RR type** | An ordinary resource-record type query handled as data lookup when unsupported, such as `AAAA` or an unknown `TYPE####` data type under RFC 3597 and current DNS registry terminology. This excludes special operation or extension query types such as `ANY`, which has its own RFC 8482 policy in Level 1, and out-of-scope query types such as `AXFR` and `IXFR`. OPT is handled only as an RFC 6891 additional-section pseudo-record, never as ordinary zone data. |
+| **Level 1 response flag policy** | Responses set `QR`; preserve request `RD`; set `AA` only for authoritative in-zone responses; set `TC` only when UDP truncation occurs; and leave `RA`, `AD`, `CD`, and still-reserved header bits clear. EDNS request flags are not copied: the response OPT flag field is clear, including when the request sets DO or reserved bits. |
 | **REFUSED** | The server refuses to answer because the query is for a zone it does not serve |
 | **FORMERR** | "Format Error" — the server cannot interpret the query because it is malformed |
 
@@ -106,12 +110,12 @@ Level 1 covers the minimum behaviour required to be a correct authoritative UDP 
 
 The table below identifies the smallest complete RFC set needed to judge the Level 1 protocol target. The project does not claim unqualified full-document compliance with these broad RFCs; it claims full coverage only when the status column says so.
 
-Completeness is based on the declared behaviour in [Level 1 protocol target](#3-level-1-protocol-target) and the current RFC Editor update chains for the DNS base specifications and Level 1-dependent updates, especially RFC 1034, RFC 1035, RFC 2181, and RFC 2308. If an RFC defines behavior inside the Level 1 target, it must appear in this table with an implemented or gap status. RFCs that update the core DNS specifications only for lower-layer UDP/IP transport, TCP transport, EDNS(0), DNSSEC, zone transfer/update/notify, TSIG/TKEY/SIG(0), DSO/sessionful DNS, xNAME redirection, referral glue, resolver/cache behavior, terminology, IANA registry allocation procedures, experimental record types, or record families outside A/SOA/NS are not listed in the main table because those behaviours are outside Level 1.
+Completeness is based on the declared behaviour in [Level 1 protocol target](#3-level-1-protocol-target) and the current RFC Editor update chains for the DNS base specifications and Level 1-dependent updates, especially RFC 1034, RFC 1035, RFC 2181, RFC 2308, and RFC 6891. If an RFC defines behavior inside the Level 1 target, it must appear in this table with an implemented or gap status. RFCs that update the core DNS specifications only for lower-layer UDP/IP transport, TCP transport, EDNS behavior beyond the declared fixed-size subset, DNSSEC, zone transfer/update/notify, TSIG/TKEY/SIG(0), DSO/sessionful DNS, xNAME redirection, referral glue, resolver/cache behavior, terminology, IANA registry allocation procedures, experimental record types, or record families outside A/SOA/NS are not listed in the main table because those behaviours are outside Level 1.
 
 | RFC | Applies to Level 1 because it defines | Current Level 1 status | Broader material not claimed |
 |---|---|---|---|
 | [RFC 1034](https://www.rfc-editor.org/rfc/rfc1034) | Authoritative server model, zone concept, NXDOMAIN, and NOERROR/NODATA semantics | **Fully covered for Level 1** | Recursive resolution, resolver algorithms, referrals, and delegation behavior outside this server's scope |
-| [RFC 1035](https://www.rfc-editor.org/rfc/rfc1035) | DNS message wire format, header flags, QDCOUNT, opcode field, response codes, UDP payload limit, TC flag, and response serialization | **Fully covered for Level 1** | TCP transport, zone transfers, EDNS(0) payload negotiation, unsupported classes, and record families beyond the declared response scope |
+| [RFC 1035](https://www.rfc-editor.org/rfc/rfc1035) | DNS message wire format, header flags, QDCOUNT, opcode field, response codes, UDP payload limit, TC flag, and response serialization | **Fully covered for Level 1** | TCP transport, zone transfers, larger EDNS payload negotiation, unsupported classes, and record families beyond the declared response scope |
 | [RFC 1123](https://www.rfc-editor.org/rfc/rfc1123) | DNS host requirements for UDP query service, response compression, and DNS response header correctness | **Fully covered for Level 1** | TCP service, resolver behavior, arbitrary zone-file loading, broadcast/multicast DNS queries, and broad Internet host requirements |
 | [RFC 1982](https://www.rfc-editor.org/rfc/rfc1982) | DNS SOA serial number space for the SOA responses this server publishes | **Fully covered for Level 1 publication semantics** | Secondary-server comparison arithmetic, serial-increment policy for zone transfers, and replication behavior |
 | [RFC 2181](https://www.rfc-editor.org/rfc/rfc2181) | Clarifications for UDP reply routing, RRset handling, zone authority, AA flag behavior, SOA placement/MNAME, and TC flag behavior | **Fully covered for Level 1** | Clarifications for DNS behavior outside the supported authoritative UDP response set |
@@ -120,10 +124,11 @@ Completeness is based on the declared behaviour in [Level 1 protocol target](#3-
 | [RFC 3597](https://www.rfc-editor.org/rfc/rfc3597) | Unknown DNS RR type handling for ordinary non-meta `TYPE####` queries | **Fully covered for Level 1** | Loading, storing, transferring, and serving arbitrary unknown RR data; unknown-RR RDATA preservation; master-file generic RDATA syntax; and DNSSEC canonical-form details |
 | [RFC 4343](https://www.rfc-editor.org/rfc/rfc4343) | Case-insensitive DNS name matching for authoritative lookup and zone matching | **Fully covered for Level 1** | Internationalized Domain Name handling and output-case preservation choices outside the lookup-result correctness requirement |
 | [RFC 4592](https://www.rfc-editor.org/rfc/rfc4592) | DNS owner-name existence rules, including empty non-terminals | **Fully covered for Level 1** | Wildcard synthesis and wildcard-specific RRset behavior |
+| [RFC 6891](https://www.rfc-editor.org/rfc/rfc6891) | EDNS(0) request/response OPT framing, version negotiation, minimum payload interpretation, unknown-option handling, and malformed duplicate OPT rejection | **Fully covered for the Level 1 fixed-512-byte subset** | Payload negotiation above 512 bytes, recognized option semantics, response padding, DO-bit behavior, fallback policy, middlebox behavior, and transport guidance |
 | [RFC 8020](https://www.rfc-editor.org/rfc/rfc8020) | NXDOMAIN semantics and the required NODATA response for empty non-terminals | **Fully covered for Level 1** | Recursive resolver NXDOMAIN-cut caching behavior and DNSSEC proof reuse |
-| [RFC 8482](https://www.rfc-editor.org/rfc/rfc8482) | Minimal-sized responses for `QTYPE=ANY` queries at existing IN-class names | **Fully covered for Level 1** | DNSSEC-specific RRSIG inclusion for signed synthesized or selected answers; EDNS(0)/DO signaling remains outside Level 1 |
+| [RFC 8482](https://www.rfc-editor.org/rfc/rfc8482) | Minimal-sized responses for `QTYPE=ANY` queries at existing IN-class names | **Fully covered for Level 1** | DNSSEC-specific RRSIG inclusion for signed synthesized or selected answers; DO-bit interpretation remains outside Level 1 |
 | [RFC 8767](https://www.rfc-editor.org/rfc/rfc8767) | Updated DNS TTL definition for TTL-bearing authoritative responses | **Fully covered for Level 1** | Recursive resolver serve-stale behavior, stale-answer timers, and cache-refresh semantics |
-| [RFC 8906](https://www.rfc-editor.org/rfc/rfc8906) | Best Current Practice for responding to basic DNS queries, unknown or unsupported RR types, DNS request flags, and unknown opcodes | **Fully covered for Level 1** | TCP, EDNS, firewalls, packet scrubbers, whole-answer caches, remediation procedures, and operator testing guidance |
+| [RFC 8906](https://www.rfc-editor.org/rfc/rfc8906) | Best Current Practice for responding to basic DNS queries, unknown or unsupported RR types, DNS request flags, and unknown opcodes | **Fully covered for Level 1** | TCP, EDNS behavior beyond the fixed-size subset, firewalls, packet scrubbers, whole-answer caches, remediation procedures, and operator testing guidance |
 | [RFC 9619](https://www.rfc-editor.org/rfc/rfc9619) | Standard-query `QDCOUNT > 1` validation and required FORMERR response | **Fully covered for Level 1** | Non-standard operation modes outside this server's query-handling target |
 
 ### Level 1 RFC selection audit
@@ -131,14 +136,14 @@ Completeness is based on the declared behaviour in [Level 1 protocol target](#3-
 The current main table covers every RFC that defines behavior in the Level 1 target:
 
 - core DNS authority and wire behavior: RFC 1034, RFC 1035, RFC 1123, RFC 2181, RFC 2308, and RFC 9619
-- Level 1-specific updates for serials, opcodes, unknown types, case, name existence, `QTYPE=ANY` minimization, TTLs, and robustness: RFC 1982, RFC 3425, RFC 3597, RFC 4343, RFC 4592, RFC 8020, RFC 8482, RFC 8767, and RFC 8906
+- Level 1-specific updates for serials, opcodes, unknown types, case, name existence, fixed-size EDNS framing, `QTYPE=ANY` minimization, TTLs, and robustness: RFC 1982, RFC 3425, RFC 3597, RFC 4343, RFC 4592, RFC 6891, RFC 8020, RFC 8482, RFC 8767, and RFC 8906
 
 The following commonly adjacent RFC areas were reviewed but are not Level 1 conformance dependencies under the current target:
 
 | RFC area | Examples | Why not Level 1 |
 |---|---|---|
 | TCP transport | RFC 7766, RFC 5966 | Level 1 is explicitly UDP-only. Oversized UDP answers set `TC`, but TCP retry/service is outside the target. |
-| EDNS(0) and OPT processing | RFC 6891 | Level 1 uses the classic 512-byte UDP payload limit and does not negotiate EDNS payload size, extended RCODEs, or EDNS options. |
+| EDNS behavior beyond fixed framing | RFC 6891 and option-specific RFCs | Level 1 implements the version-zero OPT envelope and `BADVERS`, but does not negotiate above 512 bytes, interpret recognized options, add response padding, or give DO semantics. |
 | Zone transfers, update, and notify | RFC 1995, RFC 1996, RFC 2136, RFC 5936 | The server does not implement AXFR, IXFR, dynamic update, notify, secondary replication, or transfer-specific compression behavior. |
 | DNS registry taxonomy | RFC 6895 | Useful vocabulary for distinguishing data TYPEs, QTYPEs, and Meta-TYPEs, but it does not add an independent Level 1 response-correctness requirement. |
 | DNS Stateful Operations | RFC 8490 | Level 1 is UDP-only and does not establish stateful DNS sessions. The DSO opcode is outside the Level 1 product target; generic unsupported-opcode response robustness is assessed under RFC 8906. |
@@ -184,7 +189,7 @@ RFC 1035 — https://www.rfc-editor.org/rfc/rfc1035: wire format (header §4.1.1
 | QDCOUNT validation — FORMERR for ≠ 1 question | **Implemented** | `_validated_question()` checks `len(query.question) != 1`; zero or more-than-one questions raise `_QuestionRejected(dns.rcode.FORMERR)` without AA. Confirmed: dnspython preserves all questions for QDCOUNT > 1 wire messages. See also RFC 9619 below. |
 | QCLASS / IN class validation | **Implemented** | `_validated_question()` checks `question.rdclass != dns.rdataclass.IN`; non-IN queries raise `_QuestionRejected(dns.rcode.REFUSED)` without AA. Project decision: REFUSED because the server exclusively serves IN-class data. |
 | Wire serialisation of responses | **Implemented** | `response.to_wire()` is called before every `sendto()` |
-| UDP response truncation | **Implemented** | `_response_to_udp_wire()` serializes every UDP response with a 512-byte classic DNS payload limit and `prefer_truncation=True`, so oversized responses set TC and stay within RFC 1035 UDP size constraints. EDNS(0) payload negotiation remains outside Level 1. |
+| UDP response truncation | **Implemented** | `_response_to_udp_wire()` serializes every UDP response with a 512-byte DNS payload limit and `prefer_truncation=True`, so oversized responses set TC even when a request advertises a larger EDNS payload. |
 | A, SOA, NS record types in responses | **Implemented** | All three record types are populated by the zone updater |
 
 Note on malformed-wire inputs: replying requires the DNS transaction ID (bytes 0-1, RFC 1035 §4.1.1). Payloads shorter than 12 bytes raise `dns.message.ShortHeader` and are dropped without a DNS response, with an `info`-level `dns_traffic=junk` log for operator visibility. Packets with a readable header and `QR=1` are dropped as inbound response packets. Any other `dns.exception.DNSException` subclass (`FormError`, `BadPointer`, etc.) means the header was readable; the server replies with FORMERR using the extracted transaction ID and header opcode/RD bits. These paths are confirmed by `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_1035.py`.
@@ -338,7 +343,7 @@ RFC 8906 — https://www.rfc-editor.org/rfc/rfc8906: documents Best Current Prac
 | Unknown numeric RR type receives a normal DNS response instead of being dropped | **Implemented** | `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_3597.py` sends an unknown numeric `TYPE####` query and asserts the response is NODATA (existing owner) or NXDOMAIN (absent owner), with SOA authority. |
 | DNS queries with request flags set receive a response and unsupported response header bits are not copied | **Implemented** | `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_8906.py` asserts RD is preserved and RA/AD/CD/Z are clear in NOERROR responses; `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_1035.py` asserts FORMERR header recovery preserves only opcode and RD. |
 | Unknown or unimplemented opcodes return NOTIMP | **Implemented** | `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_3425.py` covers IQUERY, and `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_8906.py` covers STATUS, NOTIFY, UPDATE, and an unassigned opcode value, all returning NOTIMP without AA. |
-| TCP and EDNS response robustness | **Out of Level 1 scope** | Level 1 is UDP-only and deliberately does not implement EDNS(0). |
+| TCP and broader EDNS response robustness | **Partially outside Level 1 scope** | Level 1 is UDP-only and implements only the fixed-512-byte EDNS(0) subset specified under RFC 6891 below. Larger payload negotiation and option semantics remain outside scope. |
 | Firewall, packet scrubber, whole-answer cache, remediation, and operator testing guidance | **Out of Level 1 scope** | These are operational deployment and ecosystem testing topics, not in-process authoritative UDP response semantics. |
 
 No remaining Level 1 gaps in RFC 8906 basic DNS response robustness coverage.
@@ -355,7 +360,7 @@ RFC 8482 — https://www.rfc-editor.org/rfc/rfc8482: allows authoritative respon
 | Empty non-terminal queried with `QTYPE=ANY` receives synthesized HINFO | **Implemented** | Empty non-terminals are existing QNAMEs under RFC 4592. The `ANY` path therefore returns synthesized HINFO for them, while non-ANY queries at empty non-terminals continue to return NODATA with SOA authority under RFC 8020 and RFC 2308. |
 | Absent owner name queried with `QTYPE=ANY` remains NXDOMAIN | **Implemented** | RFC 8482 handling is limited to existing QNAMEs. Absent in-zone owner names continue through the normal NXDOMAIN branch with SOA authority. |
 | HINFO TTL reuses the apex SOA TTL calculation | **Implemented** | `_build_rfc8482_hinfo_answer()` reads the same apex SOA data and uses the shared `_build_apex_soa()` helper, so synthesized HINFO uses `min(SOA TTL, SOA.MINIMUM)` without building an authority RRset or adding a second TTL source of truth. Operators influence this value through the existing SOA timing inputs described in [`docs/implementation/timing-and-dnssec.md`](implementation/timing-and-dnssec.md#synthesized-hinfo-timing). |
-| DNSSEC-specific `ANY` response behavior | **Out of Level 1 scope** | Signed-zone RRSIG inclusion, EDNS(0), and DO-bit processing remain part of the broader DNSSEC scope that this document does not claim. |
+| DNSSEC-specific `ANY` response behavior | **Out of Level 1 scope** | Signed-zone RRSIG inclusion and DO-bit processing remain part of the broader DNSSEC scope that this document does not claim. |
 
 Future scope note: if CNAME publication is added later, RFC 8482 synthesized HINFO handling must be revisited because Section 4.2 only applies when there is no CNAME present at the owner name matching the QNAME.
 
@@ -391,6 +396,26 @@ No remaining Level 1 gaps in RFC 2308 coverage.
 
 ---
 
+### 5.16 RFC 6891 — Extension Mechanisms for DNS (EDNS(0))
+
+RFC 6891 — https://www.rfc-editor.org/rfc/rfc6891 defines the OPT pseudo-record, request and response version signaling, UDP payload advertisement, extended response codes, flags, and options. Level 1 claims only a fixed-512-byte interoperability subset: EDNS framing is accepted, but it does not increase the server's UDP response limit or activate option-specific behavior.
+
+| Behaviour | Status | Notes |
+|---|---|---|
+| Plain query receives no response OPT | **Implemented** | `_make_response_message()` preserves unextended DNS framing when the parsed request has no OPT record. |
+| Valid EDNS(0) query receives one response OPT | **Implemented** | `_make_response_message()` asks dnspython to advertise the shared 512-byte payload constant. The response OPT uses version 0, carries no options or EDNS flags, and automatic response padding is disabled. |
+| Request payload advertisements below 512 are treated as 512 | **Implemented** | The response always advertises 512 and serialization permits up to 512 bytes, including when the request OPT CLASS field advertises a smaller value. |
+| Request payload advertisements above 512 do not widen responses | **Implemented Level 1 policy** | The server advertises and serializes at 512 bytes. An oversized response retains the response OPT, stays within 512 bytes, and sets `TC`; larger-payload negotiation is deliberately declined. |
+| Unsupported EDNS versions receive `BADVERS` | **Implemented** | `_validate_edns_version()` runs before opcode, question-count, class, and zone processing. A version above 0 returns a non-authoritative `BADVERS` response with an EDNS(0), 512-byte OPT and no answer or authority data. |
+| Duplicate, malformed, or misplaced OPT records receive `FORMERR` | **Implemented** | `dns.message.from_wire()` remains the parser boundary. Its OPT structural errors follow the existing recoverable malformed-wire path, which emits non-authoritative `FORMERR` without attempting zone lookup. |
+| Unknown options are ignored | **Implemented** | Parsed request options are not copied or processed, and the response OPT option set is empty. Padding and unknown-option conformance tests exercise this path. |
+| Reserved EDNS flags are ignored and zero in responses | **Implemented** | Request EDNS flags are not copied. The response OPT flag field is clear; the request DO bit likewise has no response or DNSSEC semantics in this subset. |
+| Larger UDP payloads, recognized option semantics, response padding, and DO-driven DNSSEC behavior | **Out of Level 1 scope** | The fixed 512-byte envelope is not a claim of full EDNS or full DNSSEC authoritative-server behavior. |
+
+No remaining Level 1 gaps in the declared RFC 6891 fixed-512-byte subset.
+
+---
+
 ## 6. Test coverage mapping
 
 | Behaviour | Test location |
@@ -418,6 +443,7 @@ No remaining Level 1 gaps in RFC 2308 coverage.
 | UDP response send path uses the query source address and port | `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_2181.py` |
 | RRset construction from zone rdatasets and oversized RRset truncation | `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_2181.py` + `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_1035.py` |
 | Oversized UDP responses are truncated to the classic 512-byte limit and set TC | `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_1035.py` |
+| Fixed-512-byte EDNS(0) response framing, ignored flags/options, `BADVERS`, invalid OPT `FORMERR`, and EDNS truncation | `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_6891.py` |
 | Parsed response header fields (QR, ID, AA, RA, TC), including non-AA rejected responses | `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_1034.py` + `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_1035.py` + `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_2181.py` |
 | DNS request-flag robustness for `AD`, `CD`, and still-reserved flags | `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_8906.py` |
 | Raw response name compression and unsupported response header bits | `tests/indisoluble/a_healthy_dns/rfc_conformance/test_rfc_1123.py` |
@@ -433,9 +459,8 @@ When DNSSEC is enabled, `DnsServerZoneUpdater._sign_zone()` delegates to `dns.dn
 | [RFC 9364](https://www.rfc-editor.org/rfc/rfc9364) | DNSSEC core-document overview and current DNSSEC terminology context | Related background only; not part of Level 1 |
 | [RFC 4033](https://www.rfc-editor.org/rfc/rfc4033) | DNSSEC services and requirements for signed DNS data | Related background only; full DNSSEC services are not implemented |
 | [RFC 4034](https://www.rfc-editor.org/rfc/rfc4034) | DNSKEY, RRSIG, NSEC, and DS resource-record definitions | Partially touched by generated artifacts; RR format and signature correctness are delegated to `dnspython` and not independently covered |
-| [RFC 4035](https://www.rfc-editor.org/rfc/rfc4035) | DNSSEC protocol behavior for serving signed zones, including RRSIG inclusion and authenticated denial | Not a Level 1 target; EDNS(0)/DO handling, signed-answer augmentation, and NSEC/RRSIG negative-denial responses are not implemented as conformance behavior |
+| [RFC 4035](https://www.rfc-editor.org/rfc/rfc4035) | DNSSEC protocol behavior for serving signed zones, including RRSIG inclusion and authenticated denial | Not a Level 1 target; DO-bit interpretation, signed-answer augmentation, and NSEC/RRSIG negative-denial responses are not implemented as conformance behavior |
 | [RFC 6840](https://www.rfc-editor.org/rfc/rfc6840) | DNSSEC clarifications that update RFC 4033, RFC 4034, and RFC 4035 | Related background only; not part of Level 1 |
-| [RFC 6891](https://www.rfc-editor.org/rfc/rfc6891) | EDNS(0), including larger UDP payloads and DNSSEC signalling support | Out of Level 1 and not implemented as a conformance target |
 | [RFC 9904](https://www.rfc-editor.org/rfc/rfc9904) | Current DNSSEC cryptographic algorithm recommendation process and IANA-registry-based algorithm guidance | Out of Level 1; repository-owned DNSSEC algorithm policy is not enforced |
 
 ## 8. Coverage gaps

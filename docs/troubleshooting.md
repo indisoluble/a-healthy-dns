@@ -38,6 +38,7 @@ lsof -nP -iUDP:53053
 | `REFUSED` | The name is outside all served origins, or the class is not IN | [Query returns REFUSED](#query-returns-refused) |
 | `FORMERR` | Malformed wire input or invalid question count | Client or packet generator |
 | `NOTIMP` | Unsupported DNS opcode | Client or scanner |
+| `BADVERS` | Unsupported EDNS version; the response advertises supported version 0 and a 512-byte payload | Client EDNS configuration |
 | Timeout | No response reached the client | [Queries time out](#queries-time-out) |
 
 The [Level 1 target](RFC-conformance.md#3-level-1-protocol-target) is authoritative for exact flags and sections.
@@ -395,7 +396,7 @@ docker inspect -f '{{json .Config.Image}} {{json .Config.Cmd}}' a-healthy-dns
 | Marker | Meaning | Typical input |
 |---|---|---|
 | `dns_traffic=normal` | Expected authoritative behaviour | Answers, NODATA, in-zone NXDOMAIN |
-| `dns_traffic=noise` | Common traffic not actionable by itself | Out-of-zone REFUSED, unsupported class |
+| `dns_traffic=noise` | Common traffic not actionable by itself | Out-of-zone REFUSED, unsupported class, unsupported EDNS version |
 | `dns_traffic=junk` | Malformed or unusable DNS input | Short/malformed packets, invalid question count, response-build failure |
 | `dns_traffic=suspicious` | Unusual traffic retained at warning | Inbound response packet, unsupported opcode |
 
@@ -430,6 +431,7 @@ Markers are operator hints, not incident severity. Volume, source, and deploymen
 | `returning NXDOMAIN` | Name and subtree absent from active view | Publication/name check |
 | `Refused DNS query ...` | Origin or class rejected | Configuration/client |
 | `returning NOTIMP` | Opcode unsupported | Client/scanner |
+| `returning BADVERS` | EDNS version above zero rejected before zone lookup | Client EDNS configuration |
 | `replying FORMERR` | Recoverable malformed request | Client/packet generator |
 | `Ignoring malformed DNS packet` | Header too short; no response | Client/scan traffic |
 | `Ignoring DNS response packet` | `QR=1`; no response | Misdirected/suspicious traffic |

@@ -42,7 +42,7 @@ The exact flags, defaults, accepted JSON shapes, and startup-only interactions a
 
 ## Authoritative query behaviour
 
-- **R14** The server must implement the authoritative UDP response contract declared in [RFC conformance](RFC-conformance.md), including the classic 512-byte UDP response limit and truncation policy.
+- **R14** The server must implement the authoritative UDP response contract declared in [RFC conformance](RFC-conformance.md), including fixed-512-byte EDNS(0) interoperability, the 512-byte UDP response limit, and the truncation policy.
 - **R15** Supported in-zone responses must set the authoritative-answer (`AA`) flag; requests rejected before an authoritative zone outcome and out-of-zone responses must not set it.
 - **R16** Queries outside every configured zone and queries using a class other than `IN` must return `REFUSED`.
 - **R17** A malformed packet with a recoverable 12-byte DNS header must receive `FORMERR`; a shorter packet must be dropped without a response; an inbound packet marked as a DNS response must also be dropped.

@@ -108,7 +108,7 @@ Signing failure aborts the writer transaction; a partially signed zone is not pu
 
 Generated DNSSEC datasets live in the same zone as base data, and the query handler's generic exact-type lookup can return one when it exists at the queried owner. There is no signing-aware response pipeline:
 
-- no EDNS(0) or DO-bit processing;
+- the minimal EDNS(0) response envelope does not interpret the DO bit or trigger DNSSEC-specific processing;
 - no automatic RRSIG augmentation of ordinary answers;
 - no authenticated denial response construction; and
 - no repository-enforced DNSSEC algorithm policy beyond parser/loader availability.

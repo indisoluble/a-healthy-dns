@@ -111,11 +111,14 @@ This detail explains why startup verification may need to retry an A query while
 2. `_parse_query()` calls `dns.message.from_wire()`.
    - `ShortHeader` drops the packet because a complete transaction header is unavailable.
    - Other `DNSException` parse failures recover the ID plus opcode/RD header bits and raise an internal response carrying `FORMERR`.
-3. `_make_response_message()` builds a base response with dnspython; an unbuildable response is logged and dropped.
-4. `_validated_question()` requires standard QUERY opcode, exactly one question, and class IN, producing NOTIMP, FORMERR, or REFUSED before zone classification when those checks fail.
-5. `_update_response()` delegates the valid question to `_classify_query()` and applies its rcode, AA state, answer, and authority data.
-6. `_response_to_udp_wire()` serializes with `max_size=512` and `prefer_truncation=True`.
-7. The server socket sends the wire response to `client_address`.
+3. `_make_response_message()` builds a base response with dnspython, sets `our_payload=512`, and passes `pad=0` to disable automatic response padding. A plain query still produces no OPT record; a parsed EDNS query produces one EDNS(0) OPT record advertising 512 bytes with no flags or options. An unbuildable response is logged and dropped.
+4. `_validate_edns_version()` runs before ordinary question validation. A request version above zero produces non-authoritative `BADVERS` in the fixed EDNS(0) envelope and skips opcode, question-count, class, and zone processing.
+5. `_validated_question()` requires standard QUERY opcode, exactly one question, and class IN, producing NOTIMP, FORMERR, or REFUSED before zone classification when those checks fail.
+6. `_update_response()` delegates the valid question to `_classify_query()` and applies its rcode, AA state, answer, and authority data.
+7. `_response_to_udp_wire()` serializes with `max_size=512` and `prefer_truncation=True`, including for clients that advertise a larger EDNS payload.
+8. The server socket sends the wire response to `client_address`.
+
+`dns.message.from_wire()` remains the only EDNS parser. Malformed, duplicate, or misplaced OPT records therefore follow the same parser-failure `FORMERR` path as other recoverable malformed messages. Valid request DO/reserved flags and options do not affect response construction; the response OPT carries neither flags nor options.
 
 The [Level 1 protocol target](../RFC-conformance.md#3-level-1-protocol-target) is normative if this implementation outline and the declared wire contract ever disagree.
 

@@ -82,7 +82,7 @@ Only decisions supported by repository code, documentation, or commit history ar
 
 **Status:** accepted.
 
-**Context:** Operators may provide a signing key and publish generated artifacts, while the supported query path intentionally omits the EDNS(0), DO-bit, augmentation, and denial behavior needed for a full DNSSEC authoritative service.
+**Context:** Operators may provide a signing key and publish generated artifacts, while the supported query path's minimal EDNS(0) framing intentionally omits DO-bit interpretation, augmentation, and denial behavior needed for a full DNSSEC authoritative service.
 
 **Decision:** DNSSEC artifact publication is opt-in and treated as an isolated concern rather than a cross-cutting requirement for ordinary authoritative answers.
 
@@ -206,3 +206,26 @@ Only decisions supported by repository code, documentation, or commit history ar
 - The updater replaces its record collection only after a complete refresh.
 - New domain-state update methods must return an equal existing value or a replacement value rather than mutate fields.
 - The stable concurrency boundary remains owned by [`docs/architecture.md`](architecture.md); exact object and refresh mechanics remain in [`docs/implementation/zone-update-and-query-processing.md`](implementation/zone-update-and-query-processing.md).
+
+## D011 - Support EDNS Framing Without Increasing The UDP Limit
+
+**Status:** accepted.
+
+**Context:** Modern DNS clients commonly include an OPT record. The response builder previously mirrored that request implicitly and advertised dnspython's larger default payload even though every response was serialized with a 512-byte limit, leaving the advertised envelope inconsistent with actual transport behavior.
+
+**Decision:** Plain requests continue to receive plain DNS responses. A valid EDNS(0) request receives one EDNS(0) response OPT advertising 512 bytes, without EDNS flags, options, or automatic padding; the response remains subject to the same 512-byte serialization and truncation limit. Request advertisements below 512 are treated as 512, larger payloads are declined, and versions above zero receive `BADVERS` with the supported version-zero envelope before ordinary query or zone processing.
+
+**Rationale:** This makes the wire envelope truthful and supplies the minimum RFC 6891 interoperability needed by OPT-bearing clients without adding fragmentation exposure, TCP fallback, option processing, or DNSSEC-aware query behavior.
+
+**Alternatives considered:**
+
+- Omit EDNS responses entirely: rejected because a valid request OPT requires a response OPT and because it would leave OPT-bearing client interoperability undefined.
+- Negotiate payloads larger than 512 bytes: rejected because the server intentionally retains one fixed UDP bound and has no TCP fallback service.
+- Implement recognized EDNS options and DO-driven DNSSEC responses: rejected as separate protocol behavior outside the current Level 1 target.
+
+**Consequences:**
+
+- The existing 512-byte constant governs both the advertised EDNS payload and actual UDP serialization.
+- Malformed, duplicate, or misplaced OPT records remain parser errors and receive the existing `FORMERR` handling.
+- Exact fixed-size EDNS behavior remains owned by [`docs/RFC-conformance.md`](RFC-conformance.md); source sequencing remains in [`docs/implementation/zone-update-and-query-processing.md`](implementation/zone-update-and-query-processing.md#query-processing).
+- Any future larger-payload negotiation, EDNS option semantics, or DNSSEC-aware query behavior requires a separate scope decision.

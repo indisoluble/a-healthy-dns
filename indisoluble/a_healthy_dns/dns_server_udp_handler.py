@@ -372,7 +372,11 @@ def _make_response_message(
     client_address: tuple[str, int],
 ) -> dns.message.Message | None:
     try:
-        return dns.message.make_response(query)
+        return dns.message.make_response(
+            query,
+            our_payload=_CLASSIC_UDP_PAYLOAD_SIZE,
+            pad=0,
+        )
     except dns.exception.FormError as ex:
         logging.info(
             "%s Unable to build DNS response; dropping packet: source=%s:%d id=%d bytes=%d problem=%s",
@@ -485,6 +489,21 @@ def _response_to_udp_wire(response: dns.message.Message) -> bytes:
     return response.to_wire(max_size=_CLASSIC_UDP_PAYLOAD_SIZE, prefer_truncation=True)
 
 
+def _validate_edns_version(
+    query: dns.message.Message, client_address: tuple[str, int]
+) -> None:
+    if query.edns > 0:
+        logging.info(
+            "%s DNS query uses unsupported EDNS version; returning BADVERS: source=%s:%d id=%d version=%d supported=0",
+            _DNS_TRAFFIC_NOISE,
+            client_address[0],
+            client_address[1],
+            query.id,
+            query.edns,
+        )
+        raise _QuestionRejected(dns.rcode.BADVERS)
+
+
 def _validated_question(
     query: dns.message.Message, client_address: tuple[str, int]
 ) -> dns.rrset.RRset:
@@ -566,6 +585,7 @@ class DnsServerUdpHandler(socketserver.BaseRequestHandler):
             return
 
         try:
+            _validate_edns_version(query, self.client_address)
             question = _validated_question(query, self.client_address)
         except _QuestionRejected as ex:
             response.set_rcode(ex.rcode)
