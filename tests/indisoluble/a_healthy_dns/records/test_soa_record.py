@@ -10,7 +10,9 @@ from indisoluble.a_healthy_dns.records.soa_record import (
     iter_soa_record,
     _iter_soa_serial,
 )
-from indisoluble.a_healthy_dns.records.time import _RFC8767_MAX_TTL as RFC8767_MAX_TTL
+from indisoluble.a_healthy_dns.records.time import (
+    _RFC8767_RECOMMENDED_TTL_CAP as RFC8767_RECOMMENDED_TTL_CAP,
+)
 
 _MAX_INTERVAL = 60
 _ORIGIN_NAME = dns.name.from_text("example.com")
@@ -67,17 +69,17 @@ class TestSoaRecordGeneration:
 
             assert _soa_rdata(result).serial == expected_serial
 
-    def test_caps_ttls_and_soa_time_values_to_rfc8767_max(self):
+    def test_caps_ttls_without_applying_ttl_cap_to_soa_expire(self):
         max_interval = 2_000_000_000
 
         result = _next_soa_rdataset(max_interval=max_interval)
         soa_rdata = _soa_rdata(result)
 
-        _assert_soa_rdataset(result, ttl=RFC8767_MAX_TTL)
-        assert soa_rdata.refresh == RFC8767_MAX_TTL
-        assert soa_rdata.retry == RFC8767_MAX_TTL
-        assert soa_rdata.expire == RFC8767_MAX_TTL
-        assert soa_rdata.minimum == RFC8767_MAX_TTL
+        _assert_soa_rdataset(result, ttl=RFC8767_RECOMMENDED_TTL_CAP)
+        assert soa_rdata.refresh == RFC8767_RECOMMENDED_TTL_CAP
+        assert soa_rdata.retry == RFC8767_RECOMMENDED_TTL_CAP
+        assert soa_rdata.expire == RFC8767_RECOMMENDED_TTL_CAP * 5
+        assert soa_rdata.minimum == RFC8767_RECOMMENDED_TTL_CAP
 
 
 class TestSoaSerialGeneration:

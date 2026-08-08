@@ -21,19 +21,19 @@ class RRSigLifetime(NamedTuple):
     expiration: int
 
 
-_RFC8767_MAX_TTL = (1 << 31) - 1
+_RFC8767_RECOMMENDED_TTL_CAP = 604_800
 
 
 def _ttl_clamped(ttl_calculator: Callable[_P, int]) -> Callable[_P, int]:
-    """Decorate a DNS TTL/timing calculator so output complies with RFC 8767."""
+    """Decorate a DNS TTL calculator with RFC 8767's recommended cap."""
 
     @functools.wraps(ttl_calculator)
     def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> int:
         ttl = ttl_calculator(*args, **kwargs)
         if ttl <= 0:
             return 0
-        if ttl > _RFC8767_MAX_TTL:
-            return _RFC8767_MAX_TTL
+        if ttl > _RFC8767_RECOMMENDED_TTL_CAP:
+            return _RFC8767_RECOMMENDED_TTL_CAP
         return ttl
 
     return wrapper
@@ -71,7 +71,6 @@ def calculate_soa_retry(max_interval: int) -> int:
     return calculate_a_ttl(max_interval)
 
 
-@_ttl_clamped
 def calculate_soa_expire(max_interval: int) -> int:
     """Calculate SOA expire time as 5x retry interval to handle
     extended connectivity issues between primary and secondary DNS."""

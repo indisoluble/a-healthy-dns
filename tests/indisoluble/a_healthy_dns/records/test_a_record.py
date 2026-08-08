@@ -8,7 +8,9 @@ import pytest
 from indisoluble.a_healthy_dns.records.a_healthy_ip import AHealthyIp
 from indisoluble.a_healthy_dns.records.a_healthy_record import AHealthyRecord
 from indisoluble.a_healthy_dns.records.a_record import make_a_record
-from indisoluble.a_healthy_dns.records.time import _RFC8767_MAX_TTL as RFC8767_MAX_TTL
+from indisoluble.a_healthy_dns.records.time import (
+    _RFC8767_RECOMMENDED_TTL_CAP as RFC8767_RECOMMENDED_TTL_CAP,
+)
 
 _SUBDOMAIN = dns.name.from_text("test.example.com")
 _HEALTH_PORT = 80
@@ -79,7 +81,7 @@ class TestARecordGeneration:
 
         assert make_a_record(60, healthy_record) is None
 
-    def test_caps_ttl_to_rfc8767_max(self):
+    def test_caps_ttl_to_rfc8767_recommended_seven_days(self):
         max_interval = 1_500_000_000
         healthy_record = _make_healthy_record([("192.168.1.1", True)])
 
@@ -87,6 +89,6 @@ class TestARecordGeneration:
 
         _assert_a_rdataset(
             result,
-            ttl=RFC8767_MAX_TTL,
+            ttl=RFC8767_RECOMMENDED_TTL_CAP,
             expected_ips={"192.168.1.1"},
         )

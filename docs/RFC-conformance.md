@@ -316,11 +316,11 @@ No remaining Level 1 gaps in RFC 8020 empty non-terminal coverage.
 
 ### 5.11 RFC 8767 — Serving Stale Data to Improve DNS Resiliency
 
-RFC 8767 — https://www.rfc-editor.org/rfc/rfc8767: defines recursive resolver serve-stale behavior and updates the DNS TTL definition used by RFC 1035 and RFC 2181. For Level 1, only the updated TTL definition for TTL-bearing authoritative responses applies.
+RFC 8767 — https://www.rfc-editor.org/rfc/rfc8767: defines recursive resolver serve-stale behavior and updates the DNS TTL definition used by RFC 1035 and RFC 2181, including a recommended cap of 604,800 seconds (seven days). For Level 1, only the updated TTL definition for TTL-bearing authoritative responses applies.
 
 | Behaviour | Status | Notes |
 |---|---|---|
-| A, NS, SOA, and negative-response SOA authority RRsets carry TTL values | **Implemented** | All generated TTLs are clamped to the RFC 8767 updated TTL definition range: `0 <= TTL <= 2^31-1`. TTL calculator helpers in `records/time.py` are decorated to clamp their outputs, and negative-response SOA authority TTL is computed as `min(SOA TTL, SOA.MINIMUM)` from those clamped values. |
+| A, NS, SOA, and negative-response SOA authority RRsets carry TTL values | **Implemented** | All generated TTLs apply the RFC 8767 recommended cap: `0 <= TTL <= 604800`. TTL calculator helpers in `records/time.py` clamp their outputs, and negative-response SOA authority TTL is computed as `min(SOA TTL, SOA.MINIMUM)` from those capped values. SOA maintenance intervals and RRSIG validity timestamps are distinct fields outside this TTL claim. |
 | Recursive resolver serve-stale behavior and stale-cache timers | **Out of Level 1 scope** | The server is authoritative-only and does not cache resolver data or serve stale resolver answers. |
 
 No remaining Level 1 gaps in RFC 8767 TTL definition coverage.

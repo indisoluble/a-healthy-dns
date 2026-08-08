@@ -33,24 +33,26 @@ Despite its source name, `max_interval` is a TTL/signature sizing input, not the
 
 ## DNS timing formulas
 
-`records/time.py` is the single code owner of formulas. Given `M = max_interval`:
+`records/time.py` is the single code owner of formulas. Given `M = max_interval`, let `TTL_CAP = 604800` seconds (seven days) and `cap_ttl(value) = min(max(value, 0), TTL_CAP)`:
 
 | Value | Current expression |
 |---|---|
-| A TTL | `clamp(2 * M)` |
-| NS TTL | `clamp(30 * A_TTL)` |
+| A TTL | `cap_ttl(2 * M)` |
+| NS TTL | `cap_ttl(30 * A_TTL)` |
 | SOA RR TTL | `NS_TTL` |
-| DNSKEY TTL | `clamp(10 * A_TTL)` |
+| DNSKEY TTL | `cap_ttl(10 * A_TTL)` |
 | SOA refresh | `DNSKEY_TTL` |
 | SOA retry | `A_TTL` |
-| SOA expire | `clamp(5 * SOA_RETRY)` |
+| SOA expire | `5 * SOA_RETRY` |
 | SOA minimum / negative-cache input | `A_TTL` |
 | RRSIG resign delay | `SOA_REFRESH` |
 | RRSIG expiration delay | `2 * SOA_REFRESH + SOA_EXPIRE + SOA_RETRY` |
 
-`_ttl_clamped()` constrains DNS TTL and SOA timer calculator outputs to `0 <= value <= 2^31 - 1`, the TTL range used by the project's RFC 8767 conformance target. Updater construction rejects non-positive inputs, so zero values occur only when calculators are tested directly or reused outside that boundary.
+`_ttl_clamped()` applies [RFC 8767's recommended seven-day cap](https://www.rfc-editor.org/rfc/rfc8767.html#section-4) to generated TTL values. A, NS, SOA RR, DNSKEY, SOA minimum, negative-response SOA, and synthesized HINFO TTLs therefore remain between `0` and `604800` seconds. Updater construction rejects non-positive inputs, so zero values occur only when calculators are tested directly or reused outside that boundary.
 
-The composite RRSIG expiration delay is a signature lifetime duration, not a DNS TTL field, and is not itself passed through `_ttl_clamped()`.
+SOA refresh, retry, and expire are [RFC 1035 SOA maintenance intervals](https://www.rfc-editor.org/rfc/rfc1035.html#section-3.3.13), not TTL fields, so they are not independently passed through `_ttl_clamped()`. Their existing formulas reuse capped TTL values: refresh and retry reach at most seven days, while expire reaches at most 35 days.
+
+RRSIG resign and expiration delays produce [RFC 4034 signature-validity timestamps](https://www.rfc-editor.org/rfc/rfc4034.html#section-3.1.5), not TTL fields. They retain their existing composite formula rather than receiving the TTL cap directly. With oversized timing input, resign reaches at most seven days and expiration reaches at most 56 days.
 
 ### Synthesized HINFO timing
 
@@ -118,7 +120,7 @@ Those limitations are normative in [RFC conformance](../RFC-conformance.md#7-out
 | Concern | Executable evidence |
 |---|---|
 | Workload bound and signing overhead | `tests/indisoluble/a_healthy_dns/test_dns_server_zone_updater.py` |
-| TTL/SOA/signature formulas and clamping | `tests/indisoluble/a_healthy_dns/records/test_time.py` |
+| TTL cap and SOA/signature formulas | `tests/indisoluble/a_healthy_dns/records/test_time.py` |
 | SOA data and unique consecutive serials | `tests/indisoluble/a_healthy_dns/records/test_soa_record.py` and RFC 1982 tests |
 | Signature timestamp generation | `tests/indisoluble/a_healthy_dns/records/test_dnssec.py` |
 | Generated DNSKEY/NSEC/RRSIG data | `tests/indisoluble/a_healthy_dns/test_dns_server_zone_updater.py` |

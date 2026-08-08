@@ -6,6 +6,9 @@ import unittest.mock
 import dns.dnssec
 
 from indisoluble.a_healthy_dns.records.dnssec import ExtendedPrivateKey, iter_rrsig_key
+from indisoluble.a_healthy_dns.records.time import (
+    _RFC8767_RECOMMENDED_TTL_CAP as RFC8767_RECOMMENDED_TTL_CAP,
+)
 
 _MAX_INTERVAL = 60
 _DNSKEY_TTL = 1200
@@ -30,15 +33,21 @@ def _configure_datetime_mock(mock_datetime, timestamps):
     mock_datetime.timedelta = datetime.timedelta
 
 
-def _assert_rrsig_key(result, *, ext_private_key, inception):
-    assert result.resign == inception + datetime.timedelta(
-        seconds=_RRSIG_RESIGN_SECONDS
-    )
+def _assert_rrsig_key(
+    result,
+    *,
+    ext_private_key,
+    inception,
+    dnskey_ttl=_DNSKEY_TTL,
+    resign_seconds=_RRSIG_RESIGN_SECONDS,
+    expiration_seconds=_RRSIG_EXPIRATION_SECONDS,
+):
+    assert result.resign == inception + datetime.timedelta(seconds=resign_seconds)
     assert result.key.keys == [(ext_private_key.private_key, ext_private_key.dnskey)]
-    assert result.key.dnskey_ttl == _DNSKEY_TTL
+    assert result.key.dnskey_ttl == dnskey_ttl
     assert result.key.inception == inception
     assert result.key.expiration == inception + datetime.timedelta(
-        seconds=_RRSIG_EXPIRATION_SECONDS
+        seconds=expiration_seconds
     )
 
 
@@ -73,3 +82,22 @@ class TestRRSigKeyGeneration:
                 ext_private_key=ext_private_key,
                 inception=timestamp,
             )
+
+    @unittest.mock.patch("indisoluble.a_healthy_dns.records.dnssec.datetime")
+    def test_oversized_interval_caps_ttl_without_capping_signature_expiration(
+        self, mock_datetime
+    ):
+        ext_private_key = _make_extended_private_key()
+        _configure_datetime_mock(mock_datetime, [_FIXED_NOW])
+
+        rrsig_key_iterator = iter_rrsig_key(1_500_000_000, ext_private_key)
+        result = next(rrsig_key_iterator)
+
+        _assert_rrsig_key(
+            result,
+            ext_private_key=ext_private_key,
+            inception=_FIXED_NOW,
+            dnskey_ttl=RFC8767_RECOMMENDED_TTL_CAP,
+            resign_seconds=RFC8767_RECOMMENDED_TTL_CAP,
+            expiration_seconds=RFC8767_RECOMMENDED_TTL_CAP * 8,
+        )

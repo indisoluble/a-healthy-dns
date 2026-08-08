@@ -78,7 +78,7 @@ class _DropQuery(Exception):
 _P = ParamSpec("_P")
 
 
-_MAX_TTL = (1 << 31) - 1
+_MAX_RETRIES = 3
 
 DEFAULT_TTL = 60
 ```

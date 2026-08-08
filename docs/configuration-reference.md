@@ -190,7 +190,7 @@ Minimum seconds between consecutive zone update cycles. Entries with `health_por
 
 Must be a positive integer. Invalid values fail during updater initialization, before the DNS server starts listening.
 
-The updater derives TTL and signature timing from this value plus a conservative bound for configured health-check work and per-owner overhead. The background loop itself still targets this minimum interval and subtracts elapsed refresh time. See [timing and DNSSEC](implementation/timing-and-dnssec.md#workload-bound) for the exact formula and distinction.
+The updater derives TTL and signature timing from this value plus a conservative bound for configured health-check work and per-owner overhead. Generated TTL values are capped at RFC 8767's recommended seven days; that cap does not change the configured background-loop target or directly cap the distinct SOA maintenance and RRSIG validity intervals. The background loop still targets this minimum interval and subtracts elapsed refresh time. See [timing and DNSSEC](implementation/timing-and-dnssec.md#workload-bound) for the exact formulas and distinctions.
 
 ### Health-check timeout
 

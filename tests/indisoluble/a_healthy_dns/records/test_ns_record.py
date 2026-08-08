@@ -6,7 +6,9 @@ import dns.rdatatype
 import pytest
 
 from indisoluble.a_healthy_dns.records.ns_record import make_ns_record
-from indisoluble.a_healthy_dns.records.time import _RFC8767_MAX_TTL as RFC8767_MAX_TTL
+from indisoluble.a_healthy_dns.records.time import (
+    _RFC8767_RECOMMENDED_TTL_CAP as RFC8767_RECOMMENDED_TTL_CAP,
+)
 
 
 def _assert_ns_rdataset(rdataset, *, ttl, name_servers):
@@ -48,7 +50,7 @@ class TestNsRecordGeneration:
             name_servers=name_servers,
         )
 
-    def test_caps_ttl_to_rfc8767_max(self):
+    def test_caps_ttl_to_rfc8767_recommended_seven_days(self):
         max_interval = 100_000_000
         name_servers = frozenset(["ns1.example.com"])
 
@@ -56,6 +58,6 @@ class TestNsRecordGeneration:
 
         _assert_ns_rdataset(
             result,
-            ttl=RFC8767_MAX_TTL,
+            ttl=RFC8767_RECOMMENDED_TTL_CAP,
             name_servers=name_servers,
         )
