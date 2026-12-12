@@ -169,13 +169,9 @@ jobs:
 
     - name: test docker-compose configuration
       run: |
-        # Test that docker-compose example file is valid
         if [ -f docker-compose.example.yml ]; then
-          # Install docker-compose
-          sudo apt-get install -y docker-compose
-          
-          # Validate the compose file syntax
-          docker-compose -f docker-compose.example.yml config > /dev/null && echo "[OK] docker-compose.example.yml is valid"
+          docker compose -f docker-compose.example.yml config --quiet
+          echo "[OK] docker-compose.example.yml is valid"
         else
           echo "docker-compose.example.yml not found"
         fi
