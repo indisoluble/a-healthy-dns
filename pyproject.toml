@@ -9,8 +9,8 @@ description = "A healthy DNS project"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-  "cryptography>=50.0.0,<51.0.0",
-  "dnspython>=2.8.0,<3.0.0",
+  "cryptography>=51.0.1,<52.0.0",
+  "dnspython>=2.9.2,<3.0.0",
 ]
 
 [project.scripts]
@@ -18,7 +18,7 @@ a-healthy-dns = "indisoluble.a_healthy_dns.main:main"
 
 [project.optional-dependencies]
 test = [
-  "pytest>=8.0,<9.0",
+  "pytest>=9.0.3,<10.0.0",
   "pytest-cov>=5.0,<6.0",
   "coverage>=7.0,<8.0",
 ]
